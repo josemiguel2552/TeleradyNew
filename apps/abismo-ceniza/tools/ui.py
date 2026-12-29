@@ -57,19 +57,63 @@ def render(path, store=None):
     full = os.path.join(bl.OUT, path); bpy.context.scene.render.filepath = full; bpy.ops.render.render(write_still=True); return path
 
 # ---------- panel inferior: tramo central repetible ----------
+def blind_arch(cx, cz, w, h, mat, y=-0.06, th=0.035):
+    """Arco apuntado en relieve (arquería ciega): dos jambas y dos arcos."""
+    r = w * 0.8; c = -w / 2 + r; a1 = math.acos(-c / r); spring = cz - h / 2 + h * 0.5
+    box('j', (cx - w / 2, y, cz - h / 2 + h * 0.25), (th, th, h * 0.5), mat, bevel=0.008)
+    box('j', (cx + w / 2, y, cz - h / 2 + h * 0.25), (th, th, h * 0.5), mat, bevel=0.008)
+    n = 7
+    for side in (-1, 1):
+        for i in range(n):
+            t0 = math.pi - (math.pi - a1) * i / n; t1 = math.pi - (math.pi - a1) * (i + 1) / n
+            x0, z0 = c + r * math.cos(t0), r * math.sin(t0) * (h * 0.5 / r) * 1.0
+            x1, z1 = c + r * math.cos(t1), r * math.sin(t1) * (h * 0.5 / r) * 1.0
+            mx, mz = (x0 + x1) / 2 * side, (z0 + z1) / 2; ln = math.hypot(x1 - x0, z1 - z0) + 0.01
+            ang = math.atan2(z1 - z0, (x1 - x0) * side)
+            box('ar', (cx + mx, y, spring + mz), (ln, th, th), mat, rot=(0, -ang, 0), bevel=0.008)
+
 def build_panel():
-    reset(48); ulights(); m = M(); rng = random.Random(3)
+    reset(64); ulights(); m = M(); rng = random.Random(3)
     W = 5.12
+    m['forge'] = bl.metal_mat('forge', (0.11, 0.105, 0.1), rough=0.6, rust=0.18, scratch=2.2)
     for ox in (-W, 0, W):  # copias a los lados para que el borde coincida al repetir
-        box('plate', (ox, 0, 0), (W, 0.1, 1.3), m['iron'], bevel=0.0)
-        for k in range(8):
+        box('plate', (ox, 0, 0), (W, 0.1, 1.3), m['forge'], bevel=0.0)
+        o = prim('cyl', 'rail', (ox, -0.08, 0.6), (0.075, 0.075, W), m['ironb'], rot=(0, math.pi / 2, 0), seg=16)
+        o = prim('cyl', 'rail2', (ox, -0.08, -0.6), (0.06, 0.06, W), m['ironb'], rot=(0, math.pi / 2, 0), seg=16)
+        box('lip', (ox, -0.1, 0.68), (W, 0.06, 0.05), m['iron'], bevel=0.01)
+        box('recess', (ox, -0.045, -0.02), (W, 0.02, 0.92), m['void'], bevel=0.0)
+        for k in range(8):   # arquería ciega en relieve, un arco cada 64 px
             x = ox - W / 2 + (k + 0.5) * W / 8
-            rivet(x, 0.5, m['ironb']); rivet(x, -0.5, m['ironb'])
-        o = prim('cyl', 'rail', (ox, -0.08, 0.64), (0.07, 0.07, W), m['ironb'], rot=(0, math.pi / 2, 0), seg=16)
-        o = prim('cyl', 'rail2', (ox, -0.08, -0.64), (0.06, 0.06, W), m['ironb'], rot=(0, math.pi / 2, 0), seg=16)
-        box('band', (ox, -0.06, 0), (W, 0.04, 0.62), m['leather'], bevel=0.0)
+            blind_arch(x, -0.02, 0.46, 0.8, m['iron'])
+            box('col', (x - W / 16, -0.07, -0.02), (0.07, 0.05, 0.9), m['ironb'], bevel=0.012)
+            rivet(x - W / 16, 0.5, m['ironb'], r=0.04); rivet(x - W / 16, -0.5, m['ironb'], r=0.04)
+            prim('sphere', 'boss', (x, -0.07, 0.25), (0.035, 0.03, 0.035), m['bronze'])
     front(512, 140, 0, 0); render('ui/panel_mid.png')
     man['panel_mid'] = 'ui/panel_mid.png'
+
+def build_panel_center():
+    """Placa central: marco de bronce con tracería para el cinturón y el medallón."""
+    reset(64); ulights(); m = M()
+    m['forge'] = bl.metal_mat('forge', (0.11, 0.105, 0.1), rough=0.6, rust=0.18, scratch=2.2)
+    W, Hh = 5.0, 1.36
+    box('back', (0, 0.02, 0), (W, 0.08, Hh), m['forge'], bevel=0.02)
+    box('fr_t', (0, -0.06, Hh / 2 - 0.06), (W, 0.1, 0.1), m['bronze'], bevel=0.025)
+    box('fr_b', (0, -0.06, -Hh / 2 + 0.06), (W, 0.1, 0.1), m['bronze'], bevel=0.025)
+    for sx in (-1, 1):
+        box('fr_s', (sx * (W / 2 - 0.06), -0.06, 0), (0.1, 0.1, Hh), m['bronze'], bevel=0.025)
+        # volutas en las esquinas
+        for sz in (-1, 1):
+            o = prim('torus', 'vol', (sx * (W / 2 - 0.3), -0.08, sz * (Hh / 2 - 0.26)), (0.14, 0.14, 0.14), m['bronze'], minor=0.22, rot=(math.pi / 2, 0, 0), seg=24)
+            prim('sphere', 'g', (sx * (W / 2 - 0.3), -0.1, sz * (Hh / 2 - 0.26)), (0.06, 0.05, 0.06), m['gold'])
+        prim('cone', 'fin', (sx * (W / 2 + 0.05), -0.04, 0), (0.12, 0.05, 0.4), m['ironb'], rot=(0, sx * math.pi / 2, 0), seg=4)
+    box('tray', (0, -0.03, 0.06), (W - 0.9, 0.04, 0.84), m['void'], bevel=0.02)
+    box('tray_l', (0, -0.08, 0.06 + 0.44), (W - 0.86, 0.05, 0.04), m['iron'], bevel=0.01)
+    box('tray_l2', (0, -0.08, 0.06 - 0.44), (W - 0.86, 0.05, 0.04), m['iron'], bevel=0.01)
+    for k in range(9):
+        x = -W / 2 + 0.7 + k * (W - 1.4) / 8
+        rivet(x, Hh / 2 - 0.06, m['gold'], r=0.03, y=-0.12); rivet(x, -Hh / 2 + 0.06, m['gold'], r=0.03, y=-0.12)
+    front(520, 144, 0, 0); render('ui/panel_center.png')
+    man['panel_center'] = 'ui/panel_center.png'
 
 # ---------- jaulas y frascos ----------
 def vial_geo(m, liqmat=None, cage=True, glassv=True):
@@ -236,6 +280,7 @@ mp = os.path.join(bl.OUT, 'ui.json')
 if os.path.exists(mp):
     old = json.load(open(mp)); old.update({k: v for k, v in man.items() if k != 'icons'}); man = {**old, 'icons': old.get('icons', {})}
 if want('panel'): build_panel()
+if want('center'): build_panel_center()
 if want('vials'): build_vials()
 if want('bits'): build_bits()
 if want('icons'): build_icons()

@@ -28,5 +28,6 @@
  "medal": "ui/medal.png",
  "slot": "ui/slot.png",
  "button": "ui/button.png",
- "frame": "ui/frame.png"
+ "frame": "ui/frame.png",
+ "panel_center": "ui/panel_center.png"
 }

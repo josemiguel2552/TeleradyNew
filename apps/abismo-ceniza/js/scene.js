@@ -13,17 +13,39 @@ G.sceneBoot = function () {
   carve(29, 23, 5, 1);           // pasillo
   carve(34, 19, 7, 9);           // segunda sala, en penumbra
   carve(23, 28, 1, 1);           // nicho al sur
-  L.props.push({ sprite: 'arch_y', type: 'deco', x: 28, y: 23, solid: false });
-  // antorchas de pared: en la cara sur del muro norte y en la cara este del muro oeste
-  L.props.push({ sprite: 'torch_s', type: 'torch', x: 23, y: 19, onWall: true, light: true, solid: false, lx: 23.5, ly: 20.2, lcx: 23, lcy: 20 });
-  L.props.push({ sprite: 'torch_e', type: 'torch', x: 33, y: 22, onWall: false, solid: false, hidden: true });
-  L.props.pop();
-  L.props.push({ sprite: 'column', type: 'pillar', x: 25, y: 22, solid: true });
-  L.props.push({ sprite: 'column', type: 'pillar', x: 37, y: 22, solid: true });
-  L.props.push({ sprite: 'debris0', type: 'deco', x: 21, y: 26, solid: false });
-  L.props.push({ sprite: 'debris1', type: 'deco', x: 26, y: 21, solid: false });
-  L.props.push({ sprite: 'debris2', type: 'deco', x: 36, y: 25, solid: false });
-  L.decals = [{ x: 24.3, y: 25.4, v: 0, s: 1.2 }, { x: 22.4, y: 21.6, v: 1, s: 0.9 }, { x: 30.5, y: 23.5, v: 2, s: 0.8 }];
+  const prop = (sprite, x, y, o = {}) => L.props.push(Object.assign({ sprite, type: 'deco', x, y, solid: false }, o));
+  // --- cripta (sala de entrada): sarcófago, nichos con calaveras, columnas y una antorcha ---
+  prop('door_y', 28, 23);                                                   // portada gótica con la puerta abierta
+  prop('torch_s', 23, 19, { type: 'torch', onWall: true, light: true, lx: 23.5, ly: 20.2, lcx: 23, lcy: 20 });
+  prop('column', 25, 22, { type: 'pillar', solid: true });
+  prop('column', 25, 25, { type: 'pillar', solid: true });
+  prop('sarcophagus', 21, 21, { type: 'sarco', solid: true, occlude: false });
+  prop('urns', 27, 20, { solid: true, occlude: false });
+  prop('bones', 21, 26);
+  prop('debris1', 26, 27);
+  L.wallDeco = {
+    '21,19': 'niche', '26,19': 'niche', '27,19': 'chains', '20,19': 'buttress',
+    '19,21': 'buttress', '19,23': 'niche', '19,25': 'ruin', '19,27': 'buttress',
+    // pasillo: reja que da a una celda a oscuras
+    '31,22': 'grate_x', '30,22': 'buttress', '32,22': 'buttress',
+    // capilla
+    '34,18': 'buttress', '36,18': 'niche', '38,18': 'buttress', '40,18': 'niche', '33,20': 'chains', '33,23': 'buttress', '33,26': 'ruin',
+  };
+  // --- capilla (segunda sala): altar entre candelabros, columnas y una escalera que baja ---
+  prop('altar', 37, 19, { type: 'altar', kind: 'fuerza', solid: true, occlude: false });
+  prop('candelabrum', 35, 19, { light: true, lr: 3.4, li: 0.8, lcx: 35, lcy: 20, lx: 35.5, ly: 19.9 });
+  prop('candelabrum', 39, 19, { light: true, lr: 3.4, li: 0.8, lcx: 39, lcy: 20, lx: 39.5, ly: 19.9 });
+  prop('column', 36, 22, { type: 'pillar', solid: true });
+  prop('column', 38, 22, { type: 'pillar', solid: true });
+  prop('stairs', 39, 26, { solid: true, occlude: false });
+  prop('furniture', 35, 26);
+  prop('urns', 40, 23, { solid: true, occlude: false });
+  prop('bones', 37, 25);
+  prop('debris2', 34, 21);
+  L.decals = [{ x: 24.3, y: 25.4, v: 0, s: 1.2 }, { x: 22.4, y: 22.9, v: 1, s: 0.9 }, { x: 30.5, y: 23.5, v: 2, s: 0.8 }, { x: 37.4, y: 20.7, v: 0, s: 0.8 }];
+  // restos de antiguos visitantes
+  L.corpses.push({ x: 22.6, y: 26.3, type: 'huesudo', sprite: 'skeleton_a', dir: 2, born: 0, t: 99 });
+  L.corpses.push({ x: 36.6, y: 24.2, type: 'huesudo', sprite: 'skeleton_b', dir: 5, born: 0, t: 99 });
   L.up = [21, 24]; L.down = null;
   const sk1 = G.makeMonster('huesudo', 1, 24.5, 22.6); sk1.sprite = 'skeleton_a';
   const sk2 = G.makeMonster('huesudo', 1, 26.2, 25.4); sk2.sprite = 'skeleton_b';

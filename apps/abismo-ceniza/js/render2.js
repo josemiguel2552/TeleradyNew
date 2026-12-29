@@ -16,7 +16,7 @@ G.render2 = (() => {
   }
   function load() {
     const M = G.ASSETS; A.env = M.env; A.chars = M.chars;
-    const list = [...M.env.floors, ...Object.values(M.env.walls), ...Object.values(M.env.low || {})];
+    const list = [...M.env.floors, ...Object.values(M.env.walls), ...Object.values(M.env.low || {}), ...Object.values(M.env.wallv || {})];
     for (const k in M.env.props) { const p = M.env.props[k]; if (p.img) list.push(p.img); if (p.frames) list.push(...p.frames); }
     for (const k in M.chars) list.push(M.chars[k].img);
     for (const k in (M.decals || {})) list.push(M.decals[k].img);
@@ -32,7 +32,7 @@ G.render2 = (() => {
       DPR = Math.min(2, window.devicePixelRatio || 1);
       W = cv.clientWidth; H = cv.clientHeight;
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-      Z = W < 700 ? 0.66 : Math.max(0.5, Math.min(1.25, Math.min(W / 1180, H / 640)));
+      Z = W < 700 ? 0.72 : Math.max(0.55, Math.min(1.35, Math.min(W / 1060, H / 600)));
     };
     resize(); window.addEventListener('resize', resize);
     return load();
@@ -49,42 +49,72 @@ G.render2 = (() => {
 
   // ---------- iluminación ----------
   // Luz por casilla con oclusión de muros; 0 = negro absoluto.
-  let LT = null, LW = 0, LX0 = 0, LY0 = 0, VIS = null;
+  let LT = null, LW = 0, LX0 = 0, LY0 = 0, VIS = null, FL = null, WM = null;
+  // Rayo de luz entre dos puntos continuos: lo cortan muros y objetos macizos (columnas, sarcófagos)
+  function clearRay(L, blk, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy), n = Math.ceil(d / 0.2);
+    const scx = ax | 0, scy = ay | 0, tcx = bx | 0, tcy = by | 0;
+    for (let k = 1; k < n; k++) {
+      const x = (ax + dx * k / n) | 0, y = (ay + dy * k / n) | 0;
+      if ((x === scx && y === scy) || (x === tcx && y === tcy)) continue;
+      if (L.get(x, y) === G.TILE.WALL || blk.has(y * 4096 + x)) return false;
+    }
+    return true;
+  }
   function computeLight(L, p, t, x0, y0, x1, y1) {
     LW = x1 - x0 + 1; const LH = y1 - y0 + 1; LX0 = x0; LY0 = y0;
-    if (!LT || LT.length < LW * LH) { LT = new Float32Array(LW * LH); VIS = new Uint8Array(LW * LH); }
-    LT.fill(0); VIS.fill(0);
+    if (!LT || LT.length < LW * LH) { LT = new Float32Array(LW * LH); VIS = new Uint8Array(LW * LH); FL = new Float32Array(LW * LH * 4); WM = new Float32Array(LW * LH * 4); }
+    LT.fill(0); VIS.fill(0); FL.fill(0); WM.fill(0);
     const px = p.x, py = p.y, pcx = px | 0, pcy = py | 0;
-    const src = [{ x: px, y: py, r: Math.min(4.6, 2.9 + (p.light || 7) * 0.18), i: 0.92 }];
+    const blk = new Set();
+    for (const pr of L.props) if (pr.solid && pr.occlude !== false) blk.add(pr.y * 4096 + pr.x);
+    const src = [{ x: px, y: py, r: Math.min(4.2, 2.7 + (p.light || 7) * 0.16), i: 0.8, warm: 0.15 }];
     for (const pr of L.props) if (pr.light) {
-      const k = 1 + Math.sin(t * 9 + pr.x * 3) * 0.04 + Math.sin(t * 23 + pr.y) * 0.03;
-      src.push({ x: pr.lx != null ? pr.lx : pr.x + 0.5, y: pr.ly != null ? pr.ly : pr.y + 0.5, r: 4.2 * k, i: 1.0, cx: pr.lcx != null ? pr.lcx : pr.x, cy: pr.lcy != null ? pr.lcy : pr.y });
+      const k = 1 + Math.sin(t * 9 + pr.x * 3) * 0.05 + Math.sin(t * 23 + pr.y) * 0.035;
+      src.push({ x: pr.lx != null ? pr.lx : pr.x + 0.5, y: pr.ly != null ? pr.ly : pr.y + 0.5, r: (pr.lr || 5.2) * k, i: (pr.li || 1.0) * k, warm: 1 });
     }
-    for (const pr of L.projectiles) src.push({ x: pr.x, y: pr.y, r: 2.6, i: 0.9 });
-    for (const e of L.effects) if (e.type === 'explosion' || e.type === 'nova') src.push({ x: e.x, y: e.y, r: 1.5 + (e.r || 1), i: Math.min(1, e.life * 3) });
+    for (const pr of L.projectiles) src.push({ x: pr.x, y: pr.y, r: 2.6, i: 0.9, warm: 0.6 });
+    for (const e of L.effects) if (e.type === 'explosion' || e.type === 'nova') src.push({ x: e.x, y: e.y, r: 1.5 + (e.r || 1), i: Math.min(1, e.life * 3), warm: 0.5 });
     const wall = (x, y) => L.get(x, y) === G.TILE.WALL;
+    const N4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       if (!L.in(x, y)) continue;
       const i = (y - y0) * LW + (x - x0);
       const isW = wall(x, y);
-      // visibilidad desde el jugador (las caras de muro se ven si una vecina lo es)
       let vis = false;
       if (!isW) vis = G.los(L, pcx, pcy, x, y);
-      else for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!wall(nx, ny) && L.in(nx, ny) && G.los(L, pcx, pcy, nx, ny)) { vis = true; break; } }
+      else for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy; if (!wall(nx, ny) && L.in(nx, ny) && G.los(L, pcx, pcy, nx, ny)) { vis = true; break; } }
       if (!vis) continue;
       VIS[i] = 1;
-      let l = 0;
-      for (const s of src) {
-        const d = Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y); if (d >= s.r) continue;
-        const sx = s.cx != null ? s.cx : s.x | 0, sy = s.cy != null ? s.cy : s.y | 0;
-        let ok;
-        if (!isW) ok = G.los(L, sx, sy, x, y);
-        else { ok = false; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!wall(nx, ny) && G.los(L, sx, sy, nx, ny)) { ok = true; break; } } }
-        if (!ok) continue;
-        const f = 1 - d / s.r, v = s.i * f * f * (3 - 2 * f);
-        if (v > l) l = Math.min(1, l + v * (1 - l) * 0.35 + (v - l) * 0.65);
+      if (isW) {
+        // muro: luz que llega a sus caras visibles (vecinas sur y este)
+        let l = 0;
+        for (const s of src) {
+          let best = 0;
+          for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+            const nx = x + dx, ny = y + dy; if (wall(nx, ny)) continue;
+            const fx = x + 0.5 + dx * 0.52, fy = y + 0.5 + dy * 0.52, d = Math.hypot(fx - s.x, fy - s.y);
+            if (d >= s.r || !clearRay(L, blk, s.x, s.y, nx + 0.5, ny + 0.5)) continue;
+            const f = 1 - d / s.r; best = Math.max(best, s.i * f * f * (3 - 2 * f));
+          }
+          if (best > 0) l = Math.min(1, l + best * (1 - l) * 0.35 + (best > l ? (best - l) * 0.65 : 0));
+        }
+        LT[i] = l; continue;
       }
-      LT[i] = l;
+      // suelo: cuatro muestras por casilla, para sombras suaves detrás de columnas y esquinas
+      let sum = 0;
+      for (let q = 0; q < 4; q++) {
+        const qx = x + 0.25 + (q & 1) * 0.5, qy = y + 0.25 + (q >> 1) * 0.5;
+        let l = 0, w = 0;
+        for (const s of src) {
+          const d = Math.hypot(qx - s.x, qy - s.y); if (d >= s.r) continue;
+          if (!clearRay(L, blk, s.x, s.y, qx, qy)) continue;
+          const f = 1 - d / s.r, v = s.i * f * f * (3 - 2 * f);
+          l = Math.min(1, l + v * (1 - l) * 0.35 + (v > l ? (v - l) * 0.65 : 0)); w = Math.max(w, v * s.warm);
+        }
+        FL[i * 4 + q] = l; WM[i * 4 + q] = w; sum += l;
+      }
+      LT[i] = sum / 4;
     }
   }
   function lightAt(x, y) {
@@ -94,7 +124,7 @@ G.render2 = (() => {
   }
   const cellL = (x, y) => { const i = (y - LY0) * LW + (x - LX0); return x < LX0 || y < LY0 || x - LX0 >= LW || i < 0 || i >= LT.length ? 0 : LT[i]; };
   const cellV = (x, y) => { const i = (y - LY0) * LW + (x - LX0); return x < LX0 || y < LY0 || x - LX0 >= LW || i < 0 || i >= VIS.length ? 0 : VIS[i]; };
-  const shade = l => Math.min(1, Math.pow(1 - Math.min(1, l), 1.25) * 1.04);   // oscuridad aplicada
+  const shade = l => Math.min(1, Math.pow(1 - Math.min(1, l), 1.45) * 1.03);   // oscuridad aplicada
 
   // Dibuja una imagen oscurecida (darkL a la izquierda, darkR a la derecha) y con opacidad alpha.
   function drawLit(img, sx, sy, sw, sh, dx, dy, dL, dR, alpha = 1) {
@@ -142,7 +172,8 @@ G.render2 = (() => {
   function draw(g, hover) {
     if (!A.ready) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); return; }
     const L = g.L, p = g.player, t = performance.now() / 1000, now = performance.now();
-    const [pix, piy] = iso(p.x, p.y); camX = pix; camY = piy - 40;
+    const [pix, piy] = iso(p.x, p.y), hudH = (document.getElementById('hud') || {}).offsetHeight || 0;
+    camX = pix; camY = piy - 36 + hudH / 2 / Z;   // centrado en el área visible sobre el panel
     ctx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0); ctx.imageSmoothingEnabled = true;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW(), VH());
     const R = Math.ceil(Math.max(VW(), VH()) / HH / 2) + 3;
@@ -192,7 +223,17 @@ G.render2 = (() => {
         const outS = wall(x, y + 1) || !cellV(x, y + 1), outE = wall(x + 1, y) || !cellV(x + 1, y);
         const inN = !wall(x, y - 1) && cellV(x, y - 1), inW = !wall(x - 1, y) && cellV(x - 1, y);
         const low = outS && outE && (inN || inW || (!wall(x - 1, y - 1) && cellV(x - 1, y - 1)));
-        const img = A.img[(low ? A.env.low : A.env.walls)[mask]];
+        let img = A.img[(low ? A.env.low : A.env.walls)[mask]];
+        if (!low) {
+          // variantes: contrafuerte, nicho, ruina, cadenas, reja... (fijadas por el nivel o elegidas por posición)
+          const key = x + ',' + y; let kind = L.wallDeco && L.wallDeco[key];
+          const faceOk = mask === 10 ? !wall(x, y + 1) : mask === 5 ? !wall(x + 1, y) : false;
+          if (kind == null && faceOk) { const hsh = ((x * 73856093) ^ (y * 19349663)) >>> 0; if (hsh % 100 < 20) kind = ['buttress', 'niche', 'ruin', 'buttress'][(hsh >> 8) % 4]; }
+          if (kind) {
+            const pr = A.env.props[kind], wv = A.env.wallv && A.env.wallv[mask + '_' + kind];
+            if (pr) img = A.img[pr.img]; else if (wv && faceOk) img = A.img[wv];
+          }
+        }
         const lL = !wall(x, y + 1) ? cellL(x, y + 1) : cellL(x - 1, y + 1) * 0.6;
         const lR = !wall(x + 1, y) ? cellL(x + 1, y) : cellL(x + 1, y - 1) * 0.6;
         // muro entre la cámara y el jugador: se vuelve translúcido
@@ -208,7 +249,7 @@ G.render2 = (() => {
       add(pr.x + pr.y + (pr.onWall ? 0.99 : 0.5), () => {
         const [sx, sy] = w2v(pr.x + 0.5, pr.y + 0.5); if (!onScreen(sx, sy)) return;
         const img = A.img[P.img];
-        const l = pr.onWall ? 0.9 : lightAt(pr.x + 0.5, pr.y + 0.5);
+        const l = pr.onWall ? 0.9 : Math.max(lightAt(pr.x + 0.5, pr.y + 0.5), lightAt(pr.x + 1.05, pr.y + 0.6) * 0.9, lightAt(pr.x + 0.6, pr.y + 1.05) * 0.9, lightAt(pr.x - 0.05, pr.y + 0.5) * 0.7, lightAt(pr.x + 0.5, pr.y - 0.05) * 0.7);
         if (pr.sprite.startsWith('arch')) {
           const lL = cellL(pr.x, pr.y + 1) || cellL(pr.x, pr.y), lR = cellL(pr.x + 1, pr.y) || cellL(pr.x, pr.y);
           drawLit(img, 0, 0, img.width, img.height, Math.round(sx - P.ax), Math.round(sy - P.ay), shade(Math.max(lL, cellL(pr.x, pr.y))), shade(Math.max(lR, cellL(pr.x, pr.y))));
@@ -232,9 +273,10 @@ G.render2 = (() => {
         m.dir = s.dir;
         const [sx, sy] = w2v(m.x, m.y), l = lightAt(m.x, m.y);
         let an = 'idle', f = Math.floor(t * 4 + (m.anim || 0)) % 4;
-        if (m.atk > 0) { an = 'attack'; m.dir = s.dir = dirOf(p.x - m.x, p.y - m.y); f = Math.floor((1 - m.atk / 0.3) * 8); }
-        else if (m.flash > 0) { an = 'hit'; f = Math.floor((1 - m.flash / 0.15) * 3); }
-        else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * 8); }
+        const NA = A.chars[key].anims;
+        if (m.atk > 0) { an = 'attack'; m.dir = s.dir = dirOf(p.x - m.x, p.y - m.y); f = Math.floor((1 - m.atk / 0.3) * NA.attack); }
+        else if (m.flash > 0) { an = 'hit'; f = Math.floor((1 - m.flash / 0.15) * NA.hit); }
+        else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * NA.walk); }
         if (hover.monster === m) { ctx.save(); ctx.globalAlpha = 0.5; ellipse(sx, sy, 26, 11, 'rgba(160,20,10,.9)'); ctx.restore(); }
         drawChar(key, s.dir, an, f, sx, sy, Math.max(l, 0.04));
       });
@@ -244,10 +286,11 @@ G.render2 = (() => {
       const s = animState(p), [sx, sy] = w2v(p.x, p.y), l = lightAt(p.x, p.y);
       if (p.target && p.target.m && p.swing > 0) s.dir = dirOf(p.target.m.x - p.x, p.target.m.y - p.y);
       let an = 'idle', f = Math.floor(t * 3) % 4;
-      if (p.dead) { an = 'death'; f = 7; }
-      else if (p.swing > 0) { an = 'attack'; f = Math.floor((1 - p.swing / 0.3) * 8); }
-      else if (p.hurtFlash > 0.3) { an = 'hit'; f = 1; }
-      else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * 8); }
+      const NA = A.chars.warrior.anims;
+      if (p.dead) { an = 'death'; f = NA.death - 1; }
+      else if (p.swing > 0) { an = 'attack'; f = Math.floor((1 - p.swing / 0.3) * NA.attack); }
+      else if (p.hurtFlash > 0.04) { an = 'hit'; f = Math.floor((1 - p.hurtFlash / 0.25) * NA.hit); }
+      else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * NA.walk); }
       drawChar('warrior', s.dir, an, f, sx, sy, Math.max(l, 0.55));
     });
     for (const pr of L.projectiles) add(pr.x + pr.y, () => { const [sx, sy] = w2v(pr.x, pr.y); glow(sx, sy - 40, 22, pr.kind === 'fire' ? '255,140,40' : '150,190,255', 0.9); });
@@ -292,22 +335,35 @@ G.render2 = (() => {
   }
 
   // Oscuridad del suelo: casillas en un lienzo pequeño, escaladas con suavizado.
+  let wmc = null, wmx = null;
   function groundDarkness(L, x0, y0, x1, y1) {
     const s = 1 / 8, w = Math.ceil(VW() * s) + 2, h = Math.ceil(VH() * s) + 2;
     if (lmc.width !== w || lmc.height !== h) { lmc.width = w; lmc.height = h; }
+    if (!wmc) { wmc = document.createElement('canvas'); wmx = wmc.getContext('2d'); }
+    if (wmc.width !== w || wmc.height !== h) { wmc.width = w; wmc.height = h; }
     lmx.setTransform(1, 0, 0, 1, 0, 0); lmx.globalCompositeOperation = 'copy'; lmx.fillStyle = 'rgba(0,0,0,1)'; lmx.fillRect(0, 0, w, h);
-    lmx.globalCompositeOperation = 'source-over';
-    lmx.setTransform(s, 0, 0, s, 0, 0);
+    wmx.setTransform(1, 0, 0, 1, 0, 0); wmx.clearRect(0, 0, w, h);
+    lmx.setTransform(s, 0, 0, s, 0, 0); wmx.setTransform(s, 0, 0, s, 0, 0);
+    lmx.globalCompositeOperation = 'destination-out';
+    const qw = HW / 2 + 1, qh = HH / 2 + 0.5;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      if (!cellV(x, y)) continue;
-      const [sx, sy] = w2v(x + 0.5, y + 0.5);
-      lmx.globalCompositeOperation = 'destination-out';
-      lmx.fillStyle = `rgba(0,0,0,${1 - shade(cellL(x, y))})`;
-      lmx.beginPath(); lmx.moveTo(sx, sy - HH - 1); lmx.lineTo(sx + HW + 2, sy); lmx.lineTo(sx, sy + HH + 1); lmx.lineTo(sx - HW - 2, sy); lmx.closePath(); lmx.fill();
+      if (!cellV(x, y) || L.get(x, y) === G.TILE.WALL) continue;
+      const i = (y - LY0) * LW + (x - LX0);
+      for (let q = 0; q < 4; q++) {
+        const [sx, sy] = w2v(x + 0.25 + (q & 1) * 0.5, y + 0.25 + (q >> 1) * 0.5);
+        const a = 1 - shade(FL[i * 4 + q]);
+        if (a > 0.004) { lmx.fillStyle = `rgba(0,0,0,${a})`; lmx.beginPath(); lmx.moveTo(sx, sy - qh); lmx.lineTo(sx + qw, sy); lmx.lineTo(sx, sy + qh); lmx.lineTo(sx - qw, sy); lmx.closePath(); lmx.fill(); }
+        const wv = WM[i * 4 + q];
+        if (wv > 0.02) { wmx.fillStyle = `rgba(255,120,30,${Math.min(1, wv)})`; wmx.beginPath(); wmx.moveTo(sx, sy - qh); wmx.lineTo(sx + qw, sy); wmx.lineTo(sx, sy + qh); wmx.lineTo(sx - qw, sy); wmx.closePath(); wmx.fill(); }
+      }
     }
     lmx.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.filter = 'blur(6px)';
+    // calidez de las antorchas: tiñe el suelo iluminado, sin halos (se aplica antes de oscurecer)
+    ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.38; ctx.filter = 'blur(5px)';
+    ctx.drawImage(wmc, 0, 0, w, h, 0, 0, w / s, h / s);
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.filter = 'blur(5px)';
     ctx.drawImage(lmc, 0, 0, w, h, 0, 0, w / s, h / s);
     ctx.filter = 'none'; ctx.restore();
   }

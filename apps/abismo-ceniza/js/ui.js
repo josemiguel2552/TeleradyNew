@@ -245,7 +245,7 @@ G.ui = (() => {
   // ---------------- Pantallas ----------------
   function death() { $('death').hidden = false; }
   function victory() { $('victory').hidden = false; G.audio.play('unique'); }
-  function banner(text) { $('banner').textContent = text; $('banner').classList.add('show'); bannerT = 3; }
+  function banner(text) { $('banner').textContent = text; $('banner').classList.add('show'); bannerT = performance.now() + 2600; }
   function log(text, color) {
     const d = document.createElement('div'); d.textContent = text; d.style.color = color;
     const l = $('log'); l.appendChild(d);
@@ -296,7 +296,7 @@ G.ui = (() => {
     const boss = g.L.boss && !g.L.boss.dead && g.L.boss.state !== 'idle' ? g.L.boss : null;
     $('bossbar').hidden = !boss;
     if (boss) { $('bossbar').querySelector('b').textContent = boss.name; $('bossbar').querySelector('i').style.width = (100 * boss.hp / boss.maxHp) + '%'; }
-    if (bannerT > 0) { bannerT -= 1 / 60; if (bannerT <= 0) $('banner').classList.remove('show'); }
+    if (bannerT && performance.now() > bannerT) { bannerT = 0; $('banner').classList.remove('show'); }
     const strip = `<span>Nivel<b>${p.lvl}</b></span><span>Fuerza<b>${p.str}</b></span><span>Destreza<b>${p.dex}</b></span><span>Magia<b>${p.mag}</b></span>` +
       `<span>Vitalidad<b>${p.vit}</b></span><span>Armadura<b>${p.ac}</b></span><span>Daño<b>${p.dmgMin}–${p.dmgMax}</b></span><span>Oro<b>${G.fmt(p.gold)}</b></span>` +
       (p.points ? `<span class="pts">${p.points} puntos libres (C)</span>` : '');
