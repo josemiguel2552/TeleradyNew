@@ -1,0 +1,53 @@
+{
+ "fireball": {
+  "img": "fx/fireball.png",
+  "fw": 96,
+  "fh": 64,
+  "ax": 64,
+  "ay": 32,
+  "n": 8,
+  "blend": "lighter"
+ },
+ "explosion": {
+  "img": "fx/explosion.png",
+  "fw": 192,
+  "fh": 176,
+  "ax": 96,
+  "ay": 128,
+  "n": 10,
+  "blend": "lighter",
+  "r": 1.5
+ },
+ "nova": {
+  "img": "fx/nova.png",
+  "fw": 320,
+  "fh": 192,
+  "ax": 160,
+  "ay": 96,
+  "n": 10,
+  "blend": "lighter",
+  "r": 2.0,
+  "tint": true
+ },
+ "cloud": {
+  "img": "fx/cloud.png",
+  "fw": 256,
+  "fh": 176,
+  "ax": 128,
+  "ay": 110,
+  "n": 8,
+  "blend": "normal",
+  "r": 1.6
+ },
+ "arrow": {
+  "img": "fx/arrow.png",
+  "fw": 64,
+  "fh": 64,
+  "ax": 32,
+  "ay": 32,
+  "n": 16,
+  "dirs": 16,
+  "blend": "normal",
+  "h": 1.0
+ }
+}

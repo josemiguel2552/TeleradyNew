@@ -29,5 +29,17 @@
  "slot": "ui/slot.png",
  "button": "ui/button.png",
  "frame": "ui/frame.png",
- "panel_center": "ui/panel_center.png"
+ "panel_center": "ui/panel_center.png",
+ "plaque": "ui/plaque.png",
+ "divider": "ui/divider.png",
+ "spells": {
+  "brasa": "ui/spell_brasa.png",
+  "cadena": "ui/spell_cadena.png",
+  "escarcha": "ui/spell_escarcha.png",
+  "sanar": "ui/spell_sanar.png",
+  "paso": "ui/spell_paso.png",
+  "sismico": "ui/spell_sismico.png",
+  "lluvia": "ui/spell_lluvia.png",
+  "veneno": "ui/spell_veneno.png"
+ }
 }

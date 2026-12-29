@@ -24,12 +24,12 @@ G.sceneBoot = function () {
   prop('bones', 21, 26);
   prop('debris1', 26, 27);
   L.wallDeco = {
-    '21,19': 'niche', '26,19': 'niche', '27,19': 'chains', '20,19': 'buttress',
+    '21,19': 'niche', '24,19': 'relief', '26,19': 'niche', '27,19': 'chains', '20,19': 'buttress', '22,19': 'banner',
     '19,21': 'buttress', '19,23': 'niche', '19,25': 'ruin', '19,27': 'buttress',
     // pasillo: reja que da a una celda a oscuras
     '31,22': 'grate_x', '30,22': 'buttress', '32,22': 'buttress',
     // capilla
-    '34,18': 'buttress', '36,18': 'niche', '38,18': 'buttress', '40,18': 'niche', '33,20': 'chains', '33,23': 'buttress', '33,26': 'ruin',
+    '34,18': 'buttress', '35,18': 'banner', '36,18': 'niche', '37,18': 'relief', '38,18': 'niche', '39,18': 'banner', '40,18': 'buttress', '33,20': 'chains', '33,23': 'buttress', '33,26': 'ruin',
   };
   // --- capilla (segunda sala): altar entre candelabros, columnas y una escalera que baja ---
   prop('altar', 37, 19, { type: 'altar', kind: 'fuerza', solid: true, occlude: false });
@@ -37,7 +37,7 @@ G.sceneBoot = function () {
   prop('candelabrum', 39, 19, { light: true, lr: 3.4, li: 0.8, lcx: 39, lcy: 20, lx: 39.5, ly: 19.9 });
   prop('column', 36, 22, { type: 'pillar', solid: true });
   prop('column', 38, 22, { type: 'pillar', solid: true });
-  prop('stairs', 39, 26, { solid: true, occlude: false });
+  prop('stairs', 39, 26, { solid: true, occlude: false, minLight: 0.32 });
   prop('furniture', 35, 26);
   prop('urns', 40, 23, { solid: true, occlude: false });
   prop('bones', 37, 25);

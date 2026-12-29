@@ -135,7 +135,7 @@ body{font-family:var(--fell2)}
 .bslot{width:50px;height:50px;background:url(assets/ui/slot.png) center/100% 100%;border:0;outline:0;box-shadow:none;border-radius:0}
 .bslot .ico{width:40px;height:40px}
 .bslot small,.bslot sub{font:11px var(--fell);color:#c8b48a}
-#spellBtn{width:72px;height:72px;border:0;outline:0;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fff9 0,var(--c) 22%,#0a0604 68%);box-shadow:0 0 22px color-mix(in srgb,var(--c) 45%,transparent),inset 0 0 18px #000;position:relative}
+#spellBtn{width:72px;height:72px;border:0;outline:0;border-radius:50%;background:var(--ico) center/78% no-repeat,radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--c) 35%,#000) 0,#0a0604 70%);box-shadow:0 0 22px color-mix(in srgb,var(--c) 45%,transparent),inset 0 0 18px #000;position:relative}
 #spellBtn::after{content:"";position:absolute;inset:-7px;background:url(assets/ui/medal.png) center/contain no-repeat;pointer-events:none}
 #spellName{font:13px var(--fell);color:#c8b48a;margin-top:2px}
 .hb{min-height:36px;padding:0 16px;background:url(assets/ui/button.png) center/100% 100%;border:0;outline:0;box-shadow:none;border-radius:0;font:15px var(--fell);color:#f0dfb8;text-shadow:0 1px 2px #000,0 0 6px #000}
@@ -160,6 +160,26 @@ body{font-family:var(--fell2)}
 #log{font-family:var(--fell2);bottom:140px}
 #target b,#bossbar b{font-family:var(--fell)}
 #target .bar{background:#0a0503;border:1px solid #4a3620}
+
+/* ventanas: título en cartela, contenido con desplazamiento propio dentro del marco */
+.panel{display:flex;flex-direction:column;overflow:hidden;padding:30px 34px 36px}
+.panel>*{flex:0 0 auto}.panel>*:last-child{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#6a4a28 transparent}
+.panel h2{display:flex;align-items:center;justify-content:center;height:52px;margin:-8px -6px 6px;background:url(assets/ui/plaque.png) center/contain no-repeat;font-size:22px;color:#f0d9a6;text-shadow:0 2px 2px #000,0 0 8px #000;position:relative}
+.panel h2 .close{position:absolute;right:0;top:12px}
+.panel h2::after{content:"";position:absolute;left:8%;right:8%;bottom:-10px;height:12px;background:url(assets/ui/divider.png) center/contain no-repeat}
+#stats .row,#stats>div{padding:2px 0}
+#stats{font-size:14px}
+/* muñeco de equipo: las ranuras rodean la figura grabada */
+#equip{display:grid;grid-template-columns:46px 1fr 46px;grid-template-rows:repeat(4,46px);grid-template-areas:"h . m" "w . s" "a . r1" ". . r2";gap:4px 10px;height:196px;margin:0 30px 8px;
+  background:url(assets/ui/doll.png) center/auto 100% no-repeat,radial-gradient(ellipse at 50% 60%,rgba(120,80,40,.18),transparent 70%)}
+#equip .slot{width:46px;height:46px;aspect-ratio:auto}
+#invp{width:min(500px,calc(100vw - 24px))}#invp #grid{grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
+#invp #gold{margin:2px 0 0;font-size:13px;line-height:16px}
+#detail button{min-height:30px;padding:0 14px;background:url(assets/ui/button.png) center/100% 100%;border:0;font:13px var(--fell);color:#f0dfb8;text-shadow:0 1px 2px #000;margin:6px 6px 0 0}#invp #detail{min-height:0;margin-top:6px}
+#equip .slot[data-eq=h]{grid-area:h}#equip .slot[data-eq=m]{grid-area:m}#equip .slot[data-eq=w]{grid-area:w}#equip .slot[data-eq=a]{grid-area:a}
+#equip .slot[data-eq=s]{grid-area:s}#equip .slot[data-eq=r1]{grid-area:r1}#equip .slot[data-eq=r2]{grid-area:r2}
+.spico{width:44px;height:44px;float:left;margin:0 10px 4px 0;border-radius:50%;background:radial-gradient(#2a1e14,#0a0705);box-shadow:0 0 0 2px #6a4a28,inset 0 0 8px #000}
+.ico.ghost{opacity:.22;filter:grayscale(1) brightness(.8)}
 @media (max-width:760px){
   #hud{height:150px;background-size:0 0,auto 150px}
   #stats-strip,#spellName,#hud .side.left .row:first-child,#buffs{display:none}

@@ -1,9 +1,9 @@
 {
  "warrior": {
   "img": "chars/warrior.png",
-  "fw": 140,
+  "fw": 200,
   "fh": 168,
-  "ax": 70,
+  "ax": 100,
   "ay": 134,
   "anims": {
    "idle": 4,
@@ -22,9 +22,9 @@
  },
  "skeleton_a": {
   "img": "chars/skeleton_a.png",
-  "fw": 140,
+  "fw": 200,
   "fh": 168,
-  "ax": 70,
+  "ax": 100,
   "ay": 134,
   "anims": {
    "idle": 4,
@@ -43,9 +43,9 @@
  },
  "skeleton_b": {
   "img": "chars/skeleton_b.png",
-  "fw": 140,
+  "fw": 200,
   "fh": 168,
-  "ax": 70,
+  "ax": 100,
   "ay": 134,
   "anims": {
    "idle": 4,

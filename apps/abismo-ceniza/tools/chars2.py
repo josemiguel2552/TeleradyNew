@@ -8,7 +8,7 @@ import bpy, bmesh
 from mathutils import Euler, Vector, Matrix
 
 SC = 1.25                     # personajes algo mayores que la escala del mundo
-FW, FH, AX, AY = 140, 168, 70, 134
+FW, FH, AX, AY = 200, 168, 100, 134
 SS = 2                        # supermuestreo
 ANIMS = [('idle', 4), ('walk', 8), ('attack', 10), ('hit', 4), ('death', 10)]
 TMP = '/tmp/abismo_frames2'
@@ -236,7 +236,7 @@ def warrior(arm, M):
         tb.location = (0, sgn * 0.13, 0); ctx_active(tb); bpy.ops.object.transform_apply(location=True)
         sd = tb.modifiers.new('sub', 'SUBSURF'); sd.levels = 2; sd.subdivision_type = 'SIMPLE'
         tx = bpy.data.textures.new('f', 'STUCCI'); tx.noise_scale = 0.09; dm = tb.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.025
-        apply_all(tb); auto(tb, arm)
+        apply_all(tb); rigid(tb, arm, 'hips')
     em = solid_outline('emblem', [(0, 1.33), (0.06, 1.27), (0, 1.17), (-0.06, 1.27)], 'xz', 0.004, M['brass'], bevel=0.002)
     em.location = (0, 0.142, 0); ctx_active(em); bpy.ops.object.transform_apply(location=True); rigid(em, arm, 'chest')
     # espada en la mano derecha (hoja hacia delante)
@@ -343,7 +343,7 @@ def skeleton(arm, M, variant):
     rag = solid_outline('rag', [(-0.14, 1.0), (0.14, 1.0), (0.12, 0.76), (0.05, 0.7), (-0.02, 0.78), (-0.1, 0.7), (-0.15, 0.78)], 'xz', 0.008, M['rag'])
     rag.location = (0, 0.1, 0); ctx_active(rag); bpy.ops.object.transform_apply(location=True)
     tx = bpy.data.textures.new('f', 'STUCCI'); tx.noise_scale = 0.06; sd = rag.modifiers.new('s', 'SUBSURF'); sd.levels = 2; sd.subdivision_type = 'SIMPLE'
-    dm = rag.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.03; apply_all(rag); auto(rag, arm)
+    dm = rag.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.03; apply_all(rag); rigid(rag, arm, 'hips')
     belt = P('torus', 'belt', (0, 0, 1.0), (0.14, 0.1, 0.3), M['dleather'], minor=0.14, seg=24); rigid(belt, arm, 'hips')
     if variant == 'a':
         parts = [B('grip', (0, 0, 0), (0.03, 0.03, 0.14), M['dleather'], bevel=0.006), B('guard', (0, 0, 0.08), (0.16, 0.035, 0.025), M['rust'], bevel=0.006),
@@ -413,12 +413,17 @@ def pose(arm, anim, t, kind):
         R('thighL', -0.15 * h); R('thighR', 0.2 * h); R('shinL', -0.2 * h); R('shinR', -0.3 * h)
         pb['hips'].location = (0, -0.03 * h, -0.07 * h)
     elif anim == 'death':
-        a = min(1, t / 0.4); b = max(0, (t - 0.3) / 0.7); b = b * b * (3 - 2 * b)
-        R('thighL', 1.4 * a - 1.25 * b, 0, -0.3 * b); R('thighR', 1.2 * a - 0.9 * b, 0, 0.4 * b)
-        R('shinL', -1.7 * a + 0.4 * b); R('shinR', -1.5 * a + 0.2 * b)
-        R('spine', 0.5 * a - 1.0 * b, 0.4 * b, 0.3 * b); R('chest', -0.6 * b, 0.2 * b, 0.3 * b); R('head', 0.6 * a - 0.3 * b, 0.9 * b if sk else 0.4 * b, 0.9 * b if sk else 0.5 * b)
-        R('upperR', 0.25 + 1.4 * b, 0.8 * b, 0.6 * b); R('upperL', 0.45 - 1.2 * b, -0.9 * b, -0.5 * b); R('foreL', 1.2 - 1.0 * b); R('foreR', 0.6 - 0.5 * b)
-        pb['hips'].location = (0, -0.5 * a - 0.32 * b, -0.18 * a - 0.12 * b)
+        # se le doblan las rodillas y cae de espaldas hasta quedar tendido
+        a = min(1, t / 0.3); a = a * a * (3 - 2 * a)
+        b = max(0, (t - 0.25) / 0.75); b = b * b * (3 - 2 * b)
+        R('thighL', 0.7 * a - 0.55 * b, 0, -0.15 * b); R('thighR', 0.5 * a - 0.35 * b, 0, 0.2 * b)
+        R('shinL', -1.1 * a + 0.85 * b); R('shinR', -0.9 * a + 0.5 * b)
+        R('spine', 0.3 * a - 0.35 * b); R('chest', 0.1 * a - 0.15 * b)
+        R('head', 0.35 * a - 0.5 * b + (0.15 if sk else 0), 0, 0.5 * b)
+        R('upperR', 0.25 - 0.9 * b, 0.9 * b, 0.4 * b); R('foreR', 0.6 - 0.4 * b)
+        R('upperL', 0.45 - 0.7 * b, -0.9 * b, -0.3 * b); R('foreL', 1.2 - 0.9 * b)
+        pb['hips'].location = (0, -0.22 * a * (1 - b), 0)
+        arm.rotation_euler = Euler((1.45 * b, 0, rz)); arm.location = (0, 0, 0.14 * b)
 
 def setup(kind):
     bl.reset(28)

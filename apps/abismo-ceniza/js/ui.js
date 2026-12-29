@@ -93,6 +93,9 @@ G.ui = (() => {
   }
 
   // ---------------- Inventario ----------------
+  const spellIcon = k => G.ASSETS && G.ASSETS.ui && G.ASSETS.ui.spells && G.ASSETS.ui.spells[k] ? 'assets/' + G.ASSETS.ui.spells[k] : null;
+  const GHOST = { h: 'helm', m: 'amulet', w: 'blade', a: 'armor', s: 'shield', r1: 'ring', r2: 'ring' };
+  const ghostIcon = (s, n) => { const ic = G.ASSETS && G.ASSETS.icons && G.ASSETS.icons[GHOST[s]]; return ic ? `<img class="ico ghost" src="assets/${ic}" alt="${n}">` : `<small>${n}</small>`; };
   const SLOTS = [['h', 'Casco'], ['m', 'Amuleto'], ['w', 'Arma'], ['a', 'Armadura'], ['s', 'Escudo'], ['r1', 'Anillo'], ['r2', 'Anillo']];
   function itemIcon(it) {
     if (!it) return '';
@@ -131,7 +134,7 @@ G.ui = (() => {
   }
   function renderInv() {
     const p = P();
-    $('equip').innerHTML = SLOTS.map(([s, n]) => `<button class="slot ${sel && sel.eq === s ? 'sel' : ''}" data-eq="${s}" title="${n}">${p.equip[s] ? itemIcon(p.equip[s]) : `<small>${n}</small>`}</button>`).join('');
+    $('equip').innerHTML = SLOTS.map(([s, n]) => `<button class="slot ${sel && sel.eq === s ? 'sel' : ''}" data-eq="${s}" title="${n}">${p.equip[s] ? itemIcon(p.equip[s]) : ghostIcon(s, n)}</button>`).join('');
     $('grid').innerHTML = p.inv.map((it, i) => `<button class="cell ${sel && sel.i === i ? 'sel' : ''}" data-i="${i}">${itemIcon(it)}</button>`).join('');
     $('gold').textContent = G.fmt(p.gold) + ' de oro';
     // Ficha del objeto seleccionado
@@ -182,7 +185,7 @@ G.ui = (() => {
     $('spellList').innerHTML = Object.keys(p.spells).map(k => {
       const sp = G.SPELLS[k], lv = G.spellLevel(p, k), d = G.spellDmg(p, k);
       return `<button data-spell="${k}" class="spell ${p.curSpell === k ? 'on' : ''}">
-        <i style="background:${sp.color}"></i><b>${sp.name}</b> <small>nivel ${lv} · ${G.spellCost(p, k)} maná</small>
+        ${spellIcon(k) ? `<img class="spico" src="${spellIcon(k)}" alt="">` : `<i style="background:${sp.color}"></i>`}<b>${sp.name}</b> <small>nivel ${lv} · ${G.spellCost(p, k)} maná</small>
         <span>${sp.desc}${sp.dmg[1] ? ` Daño ${d[0]}–${d[1]}.` : ''}</span></button>`;
     }).join('') + '<p class="dim">Los tomos de la vidente y del abismo enseñan hechizos nuevos. Clic derecho, Q, espacio o el botón redondo lanzan el hechizo elegido.</p>';
   }
@@ -259,6 +262,7 @@ G.ui = (() => {
     $('belt').innerHTML = p.belt.map((it, i) => `<button class="bslot" data-b="${i}" aria-label="Cinturón ${i + 1}">${itemIcon(it)}<em>${i + 1}</em></button>`).join('');
     const sp = G.SPELLS[p.curSpell];
     $('spellBtn').style.setProperty('--c', sp.color); $('spellBtn').title = sp.name;
+    $('spellBtn').style.setProperty('--ico', spellIcon(p.curSpell) ? `url(${spellIcon(p.curSpell)})` : 'none');
     $('spellName').textContent = sp.name;
     $('charBtn').classList.toggle('alert', p.points > 0);
     if (!$('invp').hidden) renderInv();

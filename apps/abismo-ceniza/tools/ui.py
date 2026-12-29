@@ -209,12 +209,13 @@ def build_icons():
         g.rotation_euler = Euler((0, math.radians(-40), 0))
     def axe(m):
         g = bpy.data.objects.new('g', None); bpy.context.scene.collection.objects.link(g)
-        prim('cyl', 'h', (0, 0, 0), (0.03, 0.03, 0.9), bl.simple_mat('w', (0.12, 0.07, 0.035), rough=0.7, noise_col=0.4), seg=10).parent = g
-        v = [(0, 0, 0), (0.3, 0, 0.14), (0.34, 0, -0.02), (0.3, 0, -0.2), (0.02, 0, -0.1)]
+        prim('cyl', 'h', (0, 0, 0), (0.04, 0.04, 0.95), bl.simple_mat('w', (0.12, 0.07, 0.035), rough=0.7, noise_col=0.4), seg=10).parent = g
+        prim('cyl', 'wr', (0, 0, -0.25), (0.048, 0.048, 0.2), m['leather'], seg=10).parent = g
+        v = [(-0.06, 0, 0.12), (0.12, 0, 0.13), (0.42, 0, 0.3), (0.48, 0, 0.05), (0.44, 0, -0.25), (0.14, 0, -0.08), (-0.06, 0, -0.08)]
         me = bpy.data.meshes.new('a'); me.from_pydata(v, [], [(0, 1, 2, 3, 4)]); me.update()
         o = bpy.data.objects.new('a', me); bpy.context.scene.collection.objects.link(o); me.materials.append(st(m))
-        o.modifiers.new('so', 'SOLIDIFY').thickness = 0.04; o.modifiers.new('bv', 'BEVEL').width = 0.008
-        o.parent = g; o.location = (0.02, 0, 0.3); g.rotation_euler = Euler((0, math.radians(-35), 0))
+        o.modifiers.new('so', 'SOLIDIFY').thickness = 0.05; o.modifiers.new('bv', 'BEVEL').width = 0.012
+        o.parent = g; o.location = (0.0, 0.03, 0.3); g.rotation_euler = Euler((0, math.radians(-35), 0))
     def mace(m):
         g = bpy.data.objects.new('g', None); bpy.context.scene.collection.objects.link(g)
         prim('cyl', 'h', (0, 0, -0.1), (0.03, 0.03, 0.7), m['leather'], seg=10).parent = g
@@ -279,6 +280,98 @@ def build_icons():
 mp = os.path.join(bl.OUT, 'ui.json')
 if os.path.exists(mp):
     old = json.load(open(mp)); old.update({k: v for k, v in man.items() if k != 'icons'}); man = {**old, 'icons': old.get('icons', {})}
+def build_plaque():
+    """Cartela de bronce para los títulos de las ventanas y filete ornamental."""
+    reset(64); ulights(); m = M()
+    pts = [(-1.7, 0.2), (-1.55, 0.3), (1.55, 0.3), (1.7, 0.2), (1.82, 0), (1.7, -0.2), (1.55, -0.3), (-1.55, -0.3), (-1.7, -0.2), (-1.82, 0)]
+    import bmesh
+    def plate(name, pts, th, y, mat, bev):
+        me = bpy.data.meshes.new(name); me.from_pydata([(x, 0, z) for x, z in pts], [], [tuple(range(len(pts)))]); me.update()
+        o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); me.materials.append(mat); o.location.y = y
+        so = o.modifiers.new('s', 'SOLIDIFY'); so.thickness = th; bv = o.modifiers.new('b', 'BEVEL'); bv.width = bev; bv.segments = 3
+        return o
+    plate('pl', pts, 0.08, 0, m['bronze'], 0.025)
+    plate('in', [(x * 0.94, z * 0.78) for x, z in pts], 0.04, -0.05, m['iron'], 0.012)
+    for sx in (-1, 1):
+        prim('sphere', 'g', (sx * 1.66, -0.1, 0), (0.06, 0.05, 0.06), m['gold'])
+        o = prim('torus', 'v', (sx * 1.66, -0.08, 0), (0.1, 0.1, 0.1), m['bronze'], minor=0.25, rot=(math.pi / 2, 0, 0), seg=20)
+    front(380, 70, 0, 0); render('ui/plaque.png'); man['plaque'] = 'ui/plaque.png'
+    # filete: varilla de hierro con rombo central y remates
+    reset(48); ulights(); m = M()
+    prim('cyl', 'rod', (0, 0, 0), (0.025, 0.025, 3.6), m['ironb'], rot=(0, math.pi / 2, 0), seg=12)
+    box('dia', (0, -0.02, 0), (0.12, 0.05, 0.12), m['bronze'], rot=(0, math.pi / 4, 0), bevel=0.015)
+    for sx in (-1, 1):
+        box('d2', (sx * 0.3, -0.02, 0), (0.06, 0.04, 0.06), m['bronze'], rot=(0, math.pi / 4, 0), bevel=0.01)
+        prim('sphere', 'e', (sx * 1.82, -0.02, 0), (0.05, 0.04, 0.05), m['bronze'])
+    front(400, 22, 0, 0); render('ui/divider.png'); man['divider'] = 'ui/divider.png'
+
+def build_spells():
+    """Iconos de hechizo: pequeños objetos 3D iluminados sobre fondo oscuro, para el medallón."""
+    man.setdefault('spells', {})
+    def em(col, k=6): return bl.simple_mat('e', tuple(c * 0.5 for c in col), emit=col, estr=k * 0.2)
+    def one(key, fn):
+        reset(48); ulights(2.4); m = M()
+        bpy.context.scene.view_settings.view_transform = 'Standard'
+        fn(m)
+        front(96, 96, 0, 0); render(f'ui/spell_{key}.png'); man['spells'][key] = f'ui/spell_{key}.png'
+    def brasa(m):
+        o = prim('sphere', 'f', (0, 0, 0), (0.28, 0.28, 0.28), em((1, 0.45, 0.08), 4), seg=24, rings=16)
+        tx = bpy.data.textures.new('n', 'CLOUDS'); tx.noise_scale = 0.12; d = o.modifiers.new('d', 'DISPLACE'); d.texture = tx; d.strength = 0.12
+        sub = o.modifiers.new('s', 'SUBSURF'); sub.levels = sub.render_levels = 2; o.modifiers.move(1, 0)
+        prim('sphere', 'c', (0, -0.05, 0), (0.17, 0.17, 0.17), em((1, 0.85, 0.4), 10))
+        for k in range(5):
+            a = k * 1.3; prim('sphere', 's', (math.cos(a) * 0.36, -0.05, math.sin(a) * 0.36), (0.03, 0.03, 0.03), em((1, 0.5, 0.1), 6))
+    def cadena(m):
+        pts = [(-0.3, 0.38), (0.05, 0.1), (-0.08, 0.05), (0.22, -0.2), (0.08, -0.22), (0.3, -0.42)]
+        for i in range(len(pts) - 1):
+            (x0, z0), (x1, z1) = pts[i], pts[i + 1]
+            box('b', ((x0 + x1) / 2, 0, (z0 + z1) / 2), (math.hypot(x1 - x0, z1 - z0) + 0.04, 0.05, 0.07), em((0.6, 0.85, 1), 8), rot=(0, -math.atan2(z1 - z0, x1 - x0), 0), bevel=0.02)
+    def escarcha(m):
+        ice = bl.simple_mat('ice', (0.6, 0.85, 1.0), rough=0.1, emit=(0.4, 0.7, 1), estr=1.5, coat=1)
+        for k in range(6):
+            a = k * math.pi / 3
+            o = prim('cone', 'sp', (math.cos(a) * 0.2, 0, math.sin(a) * 0.2), (0.07, 0.07, 0.4), ice, rot=(0, math.pi / 2 - a, 0), r1=1, r2=0, seg=6)
+        prim('sphere', 'c', (0, 0, 0), (0.1, 0.1, 0.1), ice, seg=8, rings=6)
+    def sanar(m):
+        g = em((1, 0.82, 0.35), 3)
+        box('v', (0, 0, -0.04), (0.11, 0.08, 0.62), g, bevel=0.03); box('h', (0, 0, 0.12), (0.46, 0.08, 0.11), g, bevel=0.03)
+        prim('torus', 't', (0, 0, 0.32), (0.13, 0.13, 0.16), g, minor=0.3, rot=(math.pi / 2, 0, 0))
+    def paso(m):
+        v = em((0.65, 0.4, 1), 5)
+        for k in range(26):
+            t = k / 25; a = t * 4 * math.pi; r = 0.05 + 0.33 * t
+            prim('sphere', 's', (math.cos(a) * r, 0, math.sin(a) * r), (0.035 + 0.03 * t, 0.035, 0.035 + 0.03 * t), v, seg=10, rings=6)
+    def sismico(m):
+        prim('cyl', 'disk', (0, 0.05, 0), (0.42, 0.42, 0.06), m['stone'], rot=(math.pi / 2, 0, 0), seg=32)
+        lava = em((1, 0.4, 0.05), 8)
+        rng = random.Random(2)
+        for k in range(7):
+            a = k / 7 * math.tau + rng.uniform(-.2, .2); x, z = 0, 0
+            for j in range(3):
+                l = 0.13; a2 = a + rng.uniform(-.4, .4); nx, nz = x + math.cos(a2) * l, z + math.sin(a2) * l
+                box('cr', ((x + nx) / 2, 0.0, (z + nz) / 2), (l + 0.02, 0.02, 0.025), lava, rot=(0, -a2, 0), bevel=0)
+                x, z = nx, nz
+        prim('sphere', 'c', (0, 0, 0), (0.07, 0.03, 0.07), em((1, 0.7, 0.3), 10))
+    def lluvia(m):
+        wood = bl.simple_mat('w', (0.2, 0.12, 0.06), rough=0.6); st = bl.metal_mat('s', (0.6, 0.6, 0.62), rough=0.3)
+        for a in (-0.5, 0, 0.5):
+            g = bpy.data.objects.new('g', None); bpy.context.scene.collection.objects.link(g)
+            prim('cyl', 'sh', (0, 0, 0), (0.016, 0.016, 0.7), wood, seg=8).parent = g
+            prim('cone', 'hd', (0, 0, 0.39), (0.045, 0.015, 0.1), st, seg=4).parent = g
+            for k in (-1, 1): box('fl', (k * 0.03, 0, -0.3), (0.05, 0.005, 0.12), bl.simple_mat('f', (0.6, 0.55, 0.45)), bevel=0).parent = g
+            g.rotation_euler = (0, a, 0); g.location = (math.sin(a) * 0.05, 0, 0)
+    def veneno(m):
+        bone = bl.simple_mat('b', (0.55, 0.62, 0.4), rough=0.5, emit=(0.3, 0.7, 0.1), estr=0.6)
+        prim('sphere', 'sk', (0, 0, 0.05), (0.24, 0.2, 0.24), bone)
+        box('jaw', (0, 0, -0.17), (0.2, 0.15, 0.1), bone, bevel=0.03)
+        for x in (-0.09, 0.09): prim('sphere', 'e', (x, -0.17, 0.04), (0.06, 0.04, 0.06), em((0.5, 1, 0.2), 8))
+        for k in range(6):
+            a = k * 1.05; prim('sphere', 'c', (math.cos(a) * 0.36, 0.1, math.sin(a) * 0.3), (0.09, 0.05, 0.09), em((0.3, 0.7, 0.1), 2))
+    for k, f in (('brasa', brasa), ('cadena', cadena), ('escarcha', escarcha), ('sanar', sanar), ('paso', paso), ('sismico', sismico), ('lluvia', lluvia), ('veneno', veneno)):
+        one(k, f)
+
+if want('spells'): build_spells()
+if want('plaque'): build_plaque()
 if want('panel'): build_panel()
 if want('center'): build_panel_center()
 if want('vials'): build_vials()

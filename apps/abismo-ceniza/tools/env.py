@@ -237,6 +237,96 @@ def build_floor_sheet2(N=8, seed=23):
             crop.putalpha(Image.composite(crop.getchannel('A'), mask, mask))
             fn = f'env/fl_{i}_{j}.png'; crop.save(os.path.join(bl.OUT, fn)); man['floors'].append(fn)
 
+
+def build_floor_sheet3(N=8, seed=29):
+    """Losas rectangulares grandes por hiladas, con piezas rotas, hundidas y zonas de piedra menuda."""
+    reset(48); lights(key=3.4, fill=0.9)
+    M = mats(); rng = random.Random(seed); S = N * T
+    box('mortar', (S / 2, -S / 2, -0.03), (S * 3, S * 3, 0.06), M['dirt'], bevel=0)
+    cob = _periodic_noise(64, 6, rng)
+    slabs = []
+    y = 0.0
+    while y < S - 0.01:
+        h = rng.choice([0.55, 0.7, 0.85, 1.0, 1.15])
+        if S - (y + h) < 0.45: h = S - y
+        x = rng.uniform(0, 1.2); x0 = x
+        while x < x0 + S - 0.01:
+            w = rng.uniform(0.7, 1.7)
+            if x0 + S - (x + w) < 0.5: w = x0 + S - x
+            slabs.append((x, y, w, h)); x += w
+        y += h
+    def emit(poly, z, tint, tilt):
+        cx = sum(q[0] for q in poly) / len(poly); cy = sum(q[1] for q in poly) / len(poly)
+        for ox in (-S, 0, S):
+            for oy in (-S, 0, S):
+                if not (-1.9 < cx + ox < S + 1.9 and -1.9 < cy + oy < S + 1.9): continue
+                o = _poly_obj('s', [(x + ox - cx - ox, -(yy - cy)) for x, yy in poly], z + 0.05, 0.1, M['floor'], rng.uniform(0.03, 0.07))
+                o.location = (cx + ox, -(cy + oy), 0); o['tint'] = tint; o.rotation_euler = (tilt[0], tilt[1], 0)
+    for (x, y, w, h) in slabs:
+        mx, my = (x + w / 2) % S, (y + h / 2) % S
+        g = rng.uniform(0.03, 0.055)
+        rect = [(x + g / 2, y + g / 2), (x + w - g / 2, y + g / 2), (x + w - g / 2, y + h - g / 2), (x + g / 2, y + h - g / 2)]
+        tint = rng.random(); z = rng.uniform(-0.02, 0.015); tilt = (rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03))
+        if cob[int(my / S * 64) % 64, int(mx / S * 64) % 64] > 0.72:
+            # zona deteriorada: la losa se ha perdido y hay piedra menuda
+            pts_ = []
+            for k in range(int(w * h * 60)):
+                r = rng.uniform(0.08, 0.15); px, py = rng.uniform(x + 0.06, x + w - 0.06), rng.uniform(y + 0.06, y + h - 0.06)
+                if any((px - a_) ** 2 + (py - b_) ** 2 < (r + c_) ** 2 * 0.8 for a_, b_, c_ in pts_): continue
+                pts_.append((px, py, r))
+                poly = [(px + math.cos(a) * r * rng.uniform(0.7, 1.1), py + math.sin(a) * r * rng.uniform(0.7, 1.1)) for a in [i * math.tau / 6 + rng.uniform(-.3, .3) for i in range(6)]]
+                emit(poly, rng.uniform(-0.04, -0.01), rng.random() * 0.6, (0, 0))
+            continue
+        if rng.random() < 0.02: continue
+        r = rng.random()
+        if r < 0.22:
+            # losa partida por una grieta en dos o tres trozos
+            cx, cy = x + w / 2, y + h / 2; pieces = [rect]
+            for _ in range(rng.choice([1, 1, 2])):
+                a = rng.uniform(0, math.pi); nx, ny = math.cos(a), math.sin(a); c = nx * (cx + rng.uniform(-w / 4, w / 4)) + ny * (cy + rng.uniform(-h / 4, h / 4))
+                new = []
+                for pc in pieces:
+                    A_ = _clip(pc, nx, ny, c - 0.01); B_ = _clip(pc, -nx, -ny, -c - 0.01)
+                    new += [q for q in (A_, B_) if len(q) >= 3]
+                pieces = new
+            for k, pc in enumerate(pieces): emit(pc, z - rng.uniform(0, 0.025) * k, tint, (tilt[0] + rng.uniform(-.02, .02), tilt[1] + rng.uniform(-.02, .02)))
+        else: emit(rect, z, tint, tilt)
+    for k in range(int(N * N * 1.4)):
+        rr = rng.uniform(0.015, 0.045); px, py = rng.uniform(0, S), rng.uniform(0, S)
+        for ox in (-S, 0, S):
+            for oy in (-S, 0, S):
+                o = box('peb', (px + ox, -(py + oy), 0.055), (rr * 2, rr * 1.5, rr), M['wall'], rot=(0, 0, k), bevel=rr * 0.4); o['tint'] = 0.5
+    finish_floor_sheet(N, rng)
+
+def finish_floor_sheet(N, rng):
+    W, Hh = N * 128 + 8, N * 64 + 8; S = N * T
+    frame(W, Hh, (S / 2, -S / 2, 0), W // 2, Hh // 2)
+    render('env/floorsheet.png')
+    import numpy as np
+    from PIL import Image, ImageDraw
+    im = Image.open(os.path.join(bl.OUT, 'env/floorsheet.png')).convert('RGBA'); a = np.asarray(im).astype(np.float32) / 255
+    yy, xx = np.mgrid[0:Hh, 0:W]; dx = (xx - W / 2) / 64.0; dy = (yy - Hh / 2) / 32.0
+    u = (N / 2 + (dx + dy) / 2) % N; v = (N / 2 + (dy - dx) / 2) % N
+    def samp(tex): n = tex.shape[0]; return tex[(v / N * n).astype(int) % n, (u / N * n).astype(int) % n]
+    dirt = samp(_periodic_noise(256, 9, rng)); damp = samp(_periodic_noise(256, 14, rng)); fine = samp(_periodic_noise(512, 2, rng))
+    dk = np.clip((dirt - 0.4) * 2.0, 0, 1) * (0.5 + 0.5 * fine)
+    wk = np.clip((damp - 0.6) * 3.0, 0, 1)
+    rgb = a[..., :3]
+    rgb *= (1 - 0.55 * dk)[..., None]
+    rgb[..., :] = rgb * (1 - 0.35 * wk)[..., None] + wk[..., None] * np.array([0.0, 0.004, 0.006])
+    a[..., :3] = rgb
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); im.save(os.path.join(bl.OUT, 'env/floorsheet.png'))
+    man['floors'] = []; man['floorN'] = N
+    for j in range(N):
+        for i in range(N):
+            ddx = ((i + 0.5) - (j + 0.5)) * 64; ddy = ((i + 0.5) + (j + 0.5)) * 32 - N * 32
+            cx, cy = W // 2 + ddx, Hh // 2 + ddy
+            crop = im.crop((int(cx - 66), int(cy - 34), int(cx + 66), int(cy + 34)))
+            mask = Image.new('L', (132, 68), 0)
+            ImageDraw.Draw(mask).polygon([(66, -1), (134, 34), (66, 69), (-2, 34)], fill=255)
+            crop.putalpha(Image.composite(crop.getchannel('A'), mask, mask))
+            fn = f'env/fl_{i}_{j}.png'; crop.save(os.path.join(bl.OUT, fn)); man['floors'].append(fn)
+
 # ---------------- Muros ----------------
 def course_blocks(M, x0, x1, y0, y1, along, rng, z0=0.0, z1=WH, rowh=(0.26, 0.4)):
     """Rellena una región rectangular con hiladas de sillares irregulares."""
@@ -329,6 +419,41 @@ def wall_feature(M, mask, kind, rng):
         for k in range(rng.randint(6, 10)):
             a = rng.uniform(-0.8, 0.8); d = rng.uniform(0.05, 0.55); sz = rng.uniform(0.12, 0.3)
             put('rub', a, d, sz * 0.35, sz, sz * 0.8, sz * 0.7, M['wall'], rot=(rng.uniform(-.4, .4), rng.uniform(-.4, .4), rng.uniform(0, 3)), bevel=0.04)
+    elif kind == 'banner':
+        iron = bl.metal_mat('iron', (0.3, 0.28, 0.26), rough=0.45, rust=0.4)
+        cloth = bl.simple_mat('ban', (0.16, 0.02, 0.015), rough=0.9, bump=0.6, bscale=90, noise_col=0.45, sheen=0.5)
+        gold = bl.simple_mat('emb', (0.4, 0.28, 0.08), rough=0.5)
+        put('rod', 0, 0.12, 2.75, 1.1, 0.03, 0.03, iron, bevel=0.01)
+        for sa in (-0.52, 0.52): put('hook', sa, 0.06, 2.75, 0.04, 0.12, 0.04, iron, bevel=0.01)
+        # paño con la punta rasgada, ondulado por desplazamiento
+        import bmesh
+        pts = [(-0.42, 2.72), (0.42, 2.72), (0.42, 1.25), (0.26, 1.05), (0.12, 1.2), (0.0, 0.92), (-0.14, 1.18), (-0.3, 1.02), (-0.42, 1.2)]
+        if al == 'x': v = [(x, face - 0.13, z) for x, z in pts]
+        else: v = [(face + 0.13, -x, z) for x, z in pts]
+        me = bpy.data.meshes.new('cl'); me.from_pydata(v, [], [tuple(range(len(v)))]); me.update()
+        o = bpy.data.objects.new('cl', me); bpy.context.scene.collection.objects.link(o); me.materials.append(cloth)
+        sd = o.modifiers.new('s', 'SUBSURF'); sd.levels = sd.render_levels = 3; sd.subdivision_type = 'SIMPLE'
+        tx = bpy.data.textures.new('w', 'STUCCI'); tx.noise_scale = 0.25; dm = o.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.05
+        o.modifiers.new('so', 'SOLIDIFY').thickness = 0.01
+        # emblema: rombo y banda dorados
+        put('emb', 0, 0.15, 2.05, 0.22, 0.012, 0.22, gold, rot=(0, math.pi / 4, 0) if al == 'x' else (math.pi / 4, 0, 0), bevel=0.005)
+        put('band', 0, 0.145, 2.55, 0.84, 0.01, 0.06, gold, bevel=0.003)
+    elif kind == 'relief':
+        # friso tallado: arquillos ciegos bajo una cornisa y una ménsula con calavera
+        put('corn', 0, 0.1, 2.55, 2.0, 0.2, 0.12, M['cap'], bevel=0.03)
+        put('corn2', 0, 0.06, 2.45, 2.0, 0.12, 0.08, M['wall'], bevel=0.02)
+        pts = gothic_arch_pts(0.34, 1.9)
+        for c in (-0.6, -0.2, 0.2, 0.6):
+            for i in range(len(pts) - 1):
+                (x0, z0), (x1, z1) = pts[i], pts[i + 1]
+                mx, mz = (x0 + x1) / 2 + c, (z0 + z1) / 2; ln = math.hypot(x1 - x0, z1 - z0) + 0.01; ang = math.atan2(z1 - z0, x1 - x0)
+                rot = (0, -ang, 0) if al == 'x' else (ang, 0, 0)
+                put('ar', mx if al == 'x' else -mx, 0.04, mz, ln, 0.06, 0.05, M['wall'], rot=rot, bevel=0.012)
+            put('jb', c - 0.17, 0.04, 1.7, 0.05, 0.06, 0.4, M['wall'], bevel=0.012); put('jb', c + 0.17, 0.04, 1.7, 0.05, 0.06, 0.4, M['wall'], bevel=0.012)
+            put('dk', c, -0.005, 1.78, 0.28, 0.02, 0.45, M['mortar'], bevel=0)
+        put('cons', 0, 0.14, 1.35, 0.3, 0.26, 0.2, M['wall'], bevel=0.04)
+        if al == 'x': prim('sphere', 'skull', (0, face - 0.22, 1.5), (0.1, 0.1, 0.11), M['bone'])
+        else: prim('sphere', 'skull', (face + 0.22, 0, 1.5), (0.1, 0.1, 0.11), M['bone'])
     elif kind == 'chains':
         iron = bl.metal_mat('iron', (0.35, 0.33, 0.3), rough=0.4, rust=0.35)
         for sa in (-0.35, 0.35):
@@ -338,7 +463,7 @@ def wall_feature(M, mask, kind, rng):
                 put('lnk', sa, 0.07, z, 0.05 if k % 2 else 0.02, 0.02 if k % 2 else 0.05, 0.11, iron, bevel=0.008)
             put('cuff', sa, 0.06, 1.2, 0.1, 0.1, 0.06, iron, bevel=0.015)
 
-VARIANTS = {10: ['buttress', 'niche', 'ruin', 'chains'], 5: ['buttress', 'niche', 'ruin', 'chains']}
+VARIANTS = {10: ['buttress', 'niche', 'ruin', 'chains', 'banner', 'relief'], 5: ['buttress', 'niche', 'ruin', 'chains', 'banner', 'relief']}
 
 def build_wall_variants():
     man.setdefault('wallv', {})
@@ -506,7 +631,8 @@ if os.path.exists(mp):
     for k in ('floors',):
         man[k] = old.get(k, [])
     man['walls'] = old.get('walls', {}); man['low'] = old.get('low', {}); man['floorN'] = old.get('floorN', 0); man['props'] = old.get('props', {}); man['decals'] = old.get('decals', {})
-if want('floor'): build_floor_sheet2()
+if want('floor'): build_floor_sheet3()
+if want('floor2'): build_floor_sheet2()
 if want('low'): build_low_walls()
 if want('wall'): build_walls()
 if want('wallv'): build_wall_variants()
