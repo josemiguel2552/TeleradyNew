@@ -27,31 +27,35 @@ G.render = (() => {
     ctx.beginPath(); ctx.moveTo(x, y - HH); ctx.lineTo(x + HW, y); ctx.lineTo(x, y + HH); ctx.lineTo(x - HW, y); ctx.closePath();
   }
 
+  function shadeDiamond(sx, sy, b) {
+    if (b >= 1) return;
+    ctx.fillStyle = `rgba(0,0,0,${1 - b})`; diamond(sx, sy); ctx.fill();
+  }
   function drawFloor(L, x, y, sx, sy, b, zone) {
-    const t = L.get(x, y), v = G.hash(x, y, L.seed);
-    let base = zone.floor;
-    if (L.town) base = v < 0.5 ? [58, 74, 42] : [64, 80, 46];
-    if (L.town && Math.abs(x - 31) < 2 && y > 14 && y < 50) base = [92, 84, 70];
-    if (L.town && Math.abs(y - 30) < 2 && x > 14 && x < 50) base = [92, 84, 70];
-    const k = b * (0.82 + v * 0.3);
+    const t = L.get(x, y), v = G.hash(x, y, L.seed), zi = L.town ? 0 : G.zoneIndex(L.depth);
     if (t === G.TILE.WATER) {
-      ctx.fillStyle = rgb([30, 52, 70], b * 1.2); diamond(sx, sy); ctx.fill();
+      ctx.fillStyle = rgb([22, 40, 54], b * 1.2); diamond(sx, sy); ctx.fill();
       ctx.strokeStyle = `rgba(150,200,230,${0.25 * b})`; ctx.beginPath();
       const o = Math.sin(performance.now() / 600 + x + y) * 4; ctx.moveTo(sx - 12 + o, sy); ctx.lineTo(sx + 8 + o, sy); ctx.stroke();
       return;
     }
-    ctx.fillStyle = rgb(base, k, [b * 14, b * 6, 0]); diamond(sx, sy); ctx.fill();
-    if (!L.town) {
-      ctx.strokeStyle = `rgba(0,0,0,${0.35 * b})`; ctx.lineWidth = 1; diamond(sx, sy); ctx.stroke();
-      if (v > 0.82) { ctx.strokeStyle = `rgba(0,0,0,${0.4 * b})`; ctx.beginPath(); ctx.moveTo(sx - 10, sy - 3); ctx.lineTo(sx + 2, sy + 2); ctx.lineTo(sx + 9, sy - 1); ctx.stroke(); }
+    if (L.town) {
+      const road = (Math.abs(x - 31) < 2 && y > 14 && y < 50) || (Math.abs(y - 30) < 2 && x > 14 && x < 50);
+      if (road) ctx.drawImage(G.tex.floor(4, (v * 4) | 0), sx - HW, sy - HH);
+      else { ctx.fillStyle = v < 0.5 ? '#3a4a2a' : '#40522e'; diamond(sx, sy); ctx.fill(); }
+      return;
     }
+    ctx.drawImage(G.tex.floor(zi, (v * 4) | 0), sx - HW, sy - HH);
     if (t === G.TILE.DOWN || t === G.TILE.UP) {
       for (let i = 0; i < 4; i++) {
-        const s = 1 - i * 0.2;
-        ctx.fillStyle = t === G.TILE.DOWN ? rgb([20, 16, 14], b * (1.4 - i * 0.3)) : rgb([120, 110, 95], b * (1 - i * 0.15));
-        ctx.beginPath(); ctx.moveTo(sx, sy - HH * s); ctx.lineTo(sx + HW * s, sy); ctx.lineTo(sx, sy + HH * s); ctx.lineTo(sx - HW * s, sy); ctx.fill();
+        const s2 = 1 - i * 0.2;
+        ctx.fillStyle = t === G.TILE.DOWN ? `rgba(0,0,0,${0.35 + i * 0.18})` : `rgba(140,130,115,${0.5 - i * 0.08})`;
+        ctx.beginPath(); ctx.moveTo(sx, sy - HH * s2); ctx.lineTo(sx + HW * s2, sy); ctx.lineTo(sx, sy + HH * s2); ctx.lineTo(sx - HW * s2, sy); ctx.fill();
       }
     }
+    shadeDiamond(sx, sy, b);
+    // tinte cálido de la luz
+    if (b > 0.3) { ctx.fillStyle = `rgba(255,140,50,${0.05 * b})`; diamond(sx, sy); ctx.fill(); }
   }
 
   function drawWall(L, x, y, sx, sy, b, zone, low) {
@@ -66,27 +70,15 @@ G.render = (() => {
         return;
       }
     }
-    const h = low ? 10 : (L.town ? 52 : 44);
-    const c = L.town ? [118, 98, 74] : zone.wall;
-    const k = b * (0.85 + v * 0.25);
-    // cara izquierda
-    ctx.fillStyle = rgb(c, k * 0.62);
-    ctx.beginPath(); ctx.moveTo(sx - HW, sy); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx, sy + HH - h); ctx.lineTo(sx - HW, sy - h); ctx.fill();
-    // cara derecha
-    ctx.fillStyle = rgb(c, k * 0.82);
-    ctx.beginPath(); ctx.moveTo(sx + HW, sy); ctx.lineTo(sx, sy + HH); ctx.lineTo(sx, sy + HH - h); ctx.lineTo(sx + HW, sy - h); ctx.fill();
-    // ladrillos
-    if (!low) {
-      ctx.strokeStyle = `rgba(0,0,0,${0.3 * b})`; ctx.lineWidth = 1; ctx.beginPath();
-      for (let r = 1; r < 4; r++) {
-        const yy = -h * r / 4;
-        ctx.moveTo(sx - HW, sy + yy); ctx.lineTo(sx, sy + HH + yy); ctx.lineTo(sx + HW, sy + yy);
-      }
-      ctx.stroke();
+    const h = low ? 12 : (L.town ? 52 : 60);
+    const zi = L.town ? 4 : G.zoneIndex(L.depth);
+    const img = G.tex.wall(zi, (v * 4) | 0, h);
+    ctx.drawImage(img, sx - HW, sy - h - HH);
+    if (b < 1) {
+      ctx.fillStyle = `rgba(0,0,0,${1 - b})`;
+      ctx.beginPath(); ctx.moveTo(sx, sy - HH - h); ctx.lineTo(sx + HW, sy - h); ctx.lineTo(sx + HW, sy); ctx.lineTo(sx, sy + HH);
+      ctx.lineTo(sx - HW, sy); ctx.lineTo(sx - HW, sy - h); ctx.closePath(); ctx.fill();
     }
-    // tapa
-    ctx.fillStyle = L.town ? rgb([92, 58, 44], b) : rgb(c, k * 1.05);
-    ctx.beginPath(); ctx.moveTo(sx, sy - HH - h); ctx.lineTo(sx + HW, sy - h); ctx.lineTo(sx, sy + HH - h); ctx.lineTo(sx - HW, sy - h); ctx.fill();
   }
 
   // ---------------- Criaturas ----------------
@@ -315,6 +307,42 @@ G.render = (() => {
         ctx.fillStyle = '#ffb347'; ctx.shadowColor = '#ff8a2a'; ctx.shadowBlur = 18;
         ctx.beginPath(); ctx.ellipse(0, -38 + Math.sin(t * 8 + p.y) * 1.2, 4, 7, 0, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
         break;
+      case 'pillar': {
+        const img = G.tex.pillar(G.zoneIndex(Math.max(1, G.game.L.depth)));
+        ctx.drawImage(img, -22, -102);
+        if (b < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - b})`; ctx.fillRect(-17, -96, 34, 98); }
+        break;
+      }
+      case 'brazier': {
+        ctx.fillStyle = '#1a1614'; ctx.fillRect(-2, -40, 4, 40);
+        ctx.fillStyle = '#2a2420'; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.lineTo(0, -6); ctx.fill();
+        ctx.fillStyle = S('#4a3a30'); ctx.beginPath(); ctx.moveTo(-11, -46); ctx.lineTo(11, -46); ctx.lineTo(6, -38); ctx.lineTo(-6, -38); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 5; i++) {
+          const ph = t * 7 + i * 1.7 + p.x, fy = -50 - (ph % 1) * 14, fx = Math.sin(ph * 2.3) * 4;
+          ctx.fillStyle = i % 2 ? 'rgba(255,190,70,.75)' : 'rgba(255,90,20,.6)';
+          ctx.beginPath(); ctx.ellipse(fx, fy, 5 - (ph % 1) * 3, 8 - (ph % 1) * 4, 0, 0, 7); ctx.fill();
+        }
+        const gl = ctx.createRadialGradient(0, -48, 2, 0, -48, 40); gl.addColorStop(0, 'rgba(255,140,40,.35)'); gl.addColorStop(1, 'rgba(255,140,40,0)');
+        ctx.fillStyle = gl; ctx.fillRect(-40, -88, 80, 80);
+        ctx.globalCompositeOperation = 'source-over';
+        break;
+      }
+      case 'sarco': {
+        const top = p.open ? '#2a2420' : '#5e5a58';
+        ctx.fillStyle = S('#3e3a38'); ctx.beginPath(); ctx.moveTo(-26, -8); ctx.lineTo(4, 7); ctx.lineTo(4, -9); ctx.lineTo(-26, -24); ctx.fill();
+        ctx.fillStyle = S('#4c4846'); ctx.beginPath(); ctx.moveTo(4, 7); ctx.lineTo(26, -4); ctx.lineTo(26, -20); ctx.lineTo(4, -9); ctx.fill();
+        ctx.fillStyle = S(top); ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(4, -9); ctx.lineTo(26, -20); ctx.lineTo(-4, -35); ctx.fill();
+        if (!p.open) { ctx.strokeStyle = S('#7a7470'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -28); ctx.lineTo(12, -16); ctx.moveTo(0, -31); ctx.lineTo(-2, -20); ctx.stroke(); }
+        else { ctx.fillStyle = S('#5e5a58'); ctx.beginPath(); ctx.moveTo(-34, -14); ctx.lineTo(-4, 1); ctx.lineTo(4, -3); ctx.lineTo(-26, -18); ctx.fill(); }
+        break;
+      }
+      case 'bonepile':
+        ctx.fillStyle = S('#b8ae94');
+        for (let i = 0; i < 9; i++) { const a = i * 2.1 + p.var; ctx.save(); ctx.rotate(a); ctx.fillRect(-1, -9, 2.5, 12); ctx.restore(); }
+        ctx.fillStyle = S('#cfc5aa'); ctx.beginPath(); ctx.arc(4, -6, 4, 0, 7); ctx.arc(-6, -3, 3.5, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(3, -7, 1.5, 1.5); ctx.fillRect(5, -7, 1.5, 1.5);
+        break;
       case 'grass':
         ctx.strokeStyle = '#4f6a36'; ctx.lineWidth = 1.5; ctx.beginPath();
         for (let i = -2; i <= 2; i++) { ctx.moveTo(i * 3, 0); ctx.lineTo(i * 4, -8 - (i & 1) * 3); } ctx.stroke(); break;
@@ -430,6 +458,11 @@ G.render = (() => {
       if (sx < -70 || sx > W + 70 || sy < -60 || sy > H + 80) continue;
       drawFloor(L, x, y, sx, sy, b, zone);
     }
+    for (const d of L.decals || []) {
+      const b = bright(d.x | 0, d.y | 0); if (b <= 0.1) continue;
+      const [sx, sy] = worldToScreen(d.x, d.y);
+      ctx.globalAlpha = Math.min(1, b * 1.1); ctx.drawImage(G.tex.blood(d.v), sx - 24 * d.s, sy - 12 * d.s, 48 * d.s, 24 * d.s); ctx.globalAlpha = 1;
+    }
     for (const c of L.corpses) {
       const b = bright(c.x | 0, c.y | 0); if (b <= 0.1) continue;
       const [sx, sy] = worldToScreen(c.x, c.y);
@@ -491,6 +524,13 @@ G.render = (() => {
     }
     [...buckets.keys()].sort((a, b) => a - b).forEach(k => buckets.get(k).forEach(f => f()));
     for (const e of L.effects) { const [sx, sy] = worldToScreen(e.x, e.y); drawEffect(e, sx, sy); }
+    ctx.globalCompositeOperation = 'lighter';
+    for (const q of L.particles || []) {
+      const [sx, sy] = worldToScreen(q.x, q.y), k = 1 - q.t / q.life;
+      ctx.fillStyle = q.c; ctx.globalAlpha = k * 0.8;
+      ctx.beginPath(); ctx.arc(sx, sy - q.z, q.s * (0.5 + k * 0.5), 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     // Viñeta de oscuridad alrededor de la luz
     if (!L.town) {
       const [sx, sy] = worldToScreen(p.x, p.y);

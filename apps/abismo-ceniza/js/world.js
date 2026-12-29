@@ -192,6 +192,34 @@ G.generateLevel = function (depth) {
     else if (r < 0.82) L.props.push({ type: 'chest', x, y, solid: true, gold: rng.chance(0.2) });
     else L.props.push({ type: 'altar', x, y, solid: true, kind: rng.pick(['fuerza', 'presteza', 'piel', 'arcano']) });
   }
+  // Columnas en salas grandes, braseros junto a las paredes, sarcófagos y montones de huesos
+  const free = (x, y) => L.get(x, y) === T.FLOOR && !L.props.some(p => p.x === x && p.y === y) && !(x === far[0] && y === far[1]);
+  for (const r of rooms) {
+    if (r.w >= 7 && r.h >= 7 && zone.gen !== 'citadel' && rng.chance(0.6)) {
+      for (const [x, y] of [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]])
+        if (free(x, y)) L.props.push({ type: 'pillar', x, y, solid: true });
+    }
+    if (rng.chance(0.7)) {
+      const x = r.cx + rng.pick([-2, 2]), y = r.cy + rng.pick([-2, 2]);
+      if (free(x, y)) L.props.push({ type: 'brazier', x, y, solid: true, light: true });
+    }
+    if (zone.gen === 'rooms' && rng.chance(0.3)) {
+      const x = r.cx + rng.int(-1, 1), y = r.cy + rng.int(-1, 1);
+      if (free(x, y)) L.props.push({ type: 'sarco', x, y, solid: true });
+    }
+  }
+  if (!rooms.length) for (let i = 0; i < 14; i++) {
+    const [x, y] = rng.pick(floors);
+    if (free(x, y)) L.props.push({ type: 'brazier', x, y, solid: true, light: true });
+  }
+  for (let i = 0; i < 18; i++) {
+    const [x, y] = rng.pick(floors);
+    if (free(x, y)) L.props.push({ type: 'bonepile', x, y, solid: false, var: rng.int(0, 5) });
+  }
+  L.decals = [];
+  for (let i = 0; i < 40; i++) {
+    const [x, y] = rng.pick(floors); L.decals.push({ x: x + rng(), y: y + rng(), v: rng.int(0, 5), s: 0.8 + rng() * 0.8 });
+  }
   for (let i = 0; i < 70; i++) {
     const x = rng.int(1, L.w - 2), y = rng.int(1, L.h - 2);
     if (L.get(x, y) === T.FLOOR) L.props.push({ type: rng.pick(['bones', 'bones', 'candle', 'rubble']), x, y, solid: false, var: rng.int(0, 3) });
@@ -307,6 +335,21 @@ G.updateLight = function (L, px, py, radius) {
     if (vis) {
       const i = L.idx(x, y);
       L.light[i] = Math.pow(1 - d / radius, 0.8);
+      L.explored[i] = 1;
+    }
+  }
+  // Braseros: iluminan su alrededor si el jugador puede ver esa zona
+  const LR = 3.6;
+  for (const p of L.props) {
+    if (!p.light || G.dist(px, py, p.x, p.y) > radius + 6) continue;
+    if (!G.los(L, cx, cy, p.x, p.y)) continue;
+    for (let y = p.y - 4; y <= p.y + 4; y++) for (let x = p.x - 4; x <= p.x + 4; x++) {
+      if (!L.in(x, y)) continue;
+      const d = G.dist(p.x, p.y, x, y); if (d > LR) continue;
+      if (!G.los(L, p.x, p.y, x, y) && L.get(x, y) !== T.WALL) continue;
+      if (L.get(x, y) !== T.WALL && !G.los(L, cx, cy, x, y)) continue;
+      const i = L.idx(x, y), l = 0.85 * (1 - d / LR);
+      if (l > L.light[i]) L.light[i] = l;
       L.explored[i] = 1;
     }
   }

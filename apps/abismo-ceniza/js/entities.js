@@ -140,6 +140,27 @@ G.makeMonster = function (type, depth, x, y, champion = false) {
 G.fxText = (x, y, text, color, scale = 1) => G.game.L.effects.push({ type: 'text', x, y, text, color, t: 0, life: 1.1, scale });
 G.fxAdd = e => { e.t = 0; G.game.L.effects.push(e); };
 
+// Sangre (los no-muertos y criaturas raras no sangran rojo)
+G.bleed = function (m, s) {
+  const L = G.game.L, sh = m.def.shape;
+  if (['skel', 'golem', 'shroom', 'eye', 'heart', 'blob', 'moth'].includes(sh) || !L.decals) return;
+  if (G.R() > 0.45 && s < 1.5) return;
+  L.decals.push({ x: m.x + (G.R() - 0.5) * 0.6, y: m.y + (G.R() - 0.5) * 0.6, v: G.R.int(0, 5), s });
+  if (L.decals.length > 300) L.decals.splice(0, 40);
+};
+// Partículas de fuego
+G.spark = function (L, x, y, z, color, n = 1) {
+  if (!L.particles) L.particles = [];
+  for (let i = 0; i < n; i++) L.particles.push({ x: x + (G.R() - 0.5) * 0.2, y: y + (G.R() - 0.5) * 0.2, z, vz: 20 + G.R() * 30,
+    vx: (G.R() - 0.5) * 0.4, vy: (G.R() - 0.5) * 0.4, t: 0, life: 0.5 + G.R() * 0.5, c: color, s: 2 + G.R() * 3 });
+};
+G.updateParticles = function (L, dt) {
+  if (!L.particles) return;
+  for (const q of L.particles) { q.t += dt; q.z += q.vz * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+  L.particles = L.particles.filter(q => q.t < q.life);
+  if (L.particles.length > 400) L.particles.splice(0, L.particles.length - 400);
+};
+
 // ---------------- Combate ----------------
 function rint(a, b) { return G.R.int(a, b); }
 
@@ -148,6 +169,7 @@ G.damageMonster = function (m, dmg, opts = {}) {
   const p = G.game.player;
   dmg = Math.max(1, Math.round(dmg));
   m.hp -= dmg; m.flash = 0.15;
+  G.bleed(m, dmg / m.maxHp > 0.2 ? 1.1 : 0.7);
   if (m.state === 'idle') m.state = 'hunt';
   G.fxText(m.x, m.y, String(dmg), opts.crit ? '#ffd24a' : opts.color || '#f2efe6', opts.crit ? 1.35 : 1);
   if (m.hp <= 0) G.killMonster(m, opts);
@@ -157,6 +179,7 @@ G.killMonster = function (m, opts = {}) {
   const g = G.game, p = g.player, L = g.L;
   m.dead = true; m.hp = 0;
   G.audio.play('die');
+  G.bleed(m, 1.6 * m.size);
   L.corpses.push({ x: m.x, y: m.y, col: m.def.col, size: m.size, shape: m.def.shape, t: 0 });
   G.gainXp(p, m.xp);
   if (p.fx.healOnKill) { p.life = Math.min(p.maxLife, p.life + p.fx.healOnKill); }
@@ -295,6 +318,7 @@ G.updateProjectiles = function (L, dt) {
       }
     }
     pr.life -= dt;
+    if (pr.kind === 'fire' && G.R() < 0.7) G.spark(L, pr.x, pr.y, 22, G.R() < 0.5 ? 'rgba(255,150,40,1)' : 'rgba(255,70,20,1)');
     if (pr.life <= 0 && !pr.dead) G.projEnd(L, pr);
   }
   L.projectiles = L.projectiles.filter(p => !p.dead);
@@ -304,6 +328,7 @@ G.projEnd = function (L, pr) {
   pr.dead = true;
   if (pr.aoe) {
     G.fxAdd({ type: 'explosion', x: pr.x, y: pr.y, r: pr.aoe, life: 0.4, color: pr.kind === 'fire' ? '#ff7a1a' : '#8fd65a' });
+    if (pr.kind === 'fire') G.spark(L, pr.x, pr.y, 10, 'rgba(255,130,40,1)', 14);
     G.audio.play('fire');
     if (pr.owner === 'p') for (const m of L.monsters) {
       if (!m.dead && G.dist(m.x, m.y, pr.x, pr.y) < pr.aoe + m.size * 0.3) G.damageMonster(m, rint(pr.dmg[0], pr.dmg[1]), { color: '#ffb36a' });

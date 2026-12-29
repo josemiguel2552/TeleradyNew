@@ -3,7 +3,7 @@
 G.ui = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  let open = null, sel = null, shop = null, stock = [], bannerT = 0, chosen = 'mercenaria';
+  let lastStrip = '', open = null, sel = null, shop = null, stock = [], bannerT = 0, chosen = 'mercenaria';
   const P = () => G.game.player;
 
   function init() {
@@ -159,15 +159,16 @@ G.ui = (() => {
   // ---------------- Personaje y hechizos ----------------
   function renderChar() {
     const p = P(), C = G.CLASSES[p.cls];
-    const row = (k, n) => `<div class="st"><span>${n}</span><b>${p[k]}</b>${p.points > 0 ? `<button data-stat="${k}" aria-label="Subir ${n}">+</button>` : ''}</div>`;
+    const row = (k, n) => `<div class="st"><span>${n}</span><b>${p.base[k]} <span class="dim">→</span> ${p[k]}</b>${p.points > 0 ? `<button data-stat="${k}" aria-label="Subir ${n}">+</button>` : '<i></i>'}</div>`;
     $('stats').innerHTML = `<p><b>${C.name}</b>, nivel ${p.lvl}${p.points ? ` · <span class="gold">${p.points} puntos libres</span>` : ''}</p>
+      <div class="st dim"><span>Atributo</span><b>base → actual</b><i></i></div>
       ${row('str', 'Fuerza')}${row('dex', 'Destreza')}${row('mag', 'Magia')}${row('vit', 'Vitalidad')}
       <div class="derived">
         <span>Vida</span><b>${Math.round(p.life)}/${p.maxLife}</b><span>Maná</span><b>${Math.round(p.mana)}/${p.maxMana}</b>
         <span>Daño</span><b>${p.dmgMin}–${p.dmgMax}${p.fireDmg ? ` +${p.fireDmg} fuego` : ''}</b>
-        <span>Defensa</span><b>${p.ac}</b><span>Precisión</span><b>${Math.round(p.toHit)}</b>
+        <span>Armadura (defensa)</span><b>${p.ac}</b><span>Velocidad de ataque</span><b>${Math.round(p.aspd * 100)}%</b><span>Precisión</span><b>${Math.round(p.toHit)}</b>
         <span>Bloqueo</span><b>${p.block}%</b><span>Res. fuego</span><b>${p.resFire}%</b><span>Res. magia</span><b>${p.resAll}%</b>
-        <span>Experiencia</span><b>${G.fmt(p.xp)} / ${G.fmt(G.xpNeeded(p.lvl))}</b><span>Nivel más hondo</span><b>${p.maxDepth}</b>
+        <span>Oro</span><b>${G.fmt(p.gold)}</b><span>Experiencia</span><b>${G.fmt(p.xp)} / ${G.fmt(G.xpNeeded(p.lvl))}</b><span>Nivel más hondo</span><b>${p.maxDepth}</b>
       </div>
       <p class="dim">Fuerza: daño cuerpo a cuerpo y armaduras. Destreza: precisión, defensa y arcos. Magia: maná y hechizos. Vitalidad: vida.</p>`;
   }
@@ -289,6 +290,10 @@ G.ui = (() => {
     $('bossbar').hidden = !boss;
     if (boss) { $('bossbar').querySelector('b').textContent = boss.name; $('bossbar').querySelector('i').style.width = (100 * boss.hp / boss.maxHp) + '%'; }
     if (bannerT > 0) { bannerT -= 1 / 60; if (bannerT <= 0) $('banner').classList.remove('show'); }
+    const strip = `<span>Nivel<b>${p.lvl}</b></span><span>Fuerza<b>${p.str}</b></span><span>Destreza<b>${p.dex}</b></span><span>Magia<b>${p.mag}</b></span>` +
+      `<span>Vitalidad<b>${p.vit}</b></span><span>Armadura<b>${p.ac}</b></span><span>Daño<b>${p.dmgMin}–${p.dmgMax}</b></span><span>Oro<b>${G.fmt(p.gold)}</b></span>` +
+      (p.points ? `<span class="pts">${p.points} puntos libres (C)</span>` : '');
+    if (strip !== lastStrip) { $('stats-strip').innerHTML = strip; lastStrip = strip; }
     const bf = Object.keys(p.buffs);
     $('buffs').textContent = bf.map(k => ({ fuerza: 'Fuerza', presteza: 'Presteza', piel: 'Piedra', arcano: 'Arcano' }[k] + ' ' + Math.ceil(p.buffs[k]) + 's')).join(' · ');
   }

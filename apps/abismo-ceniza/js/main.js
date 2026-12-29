@@ -135,6 +135,13 @@ function interactProp(pr) {
     pr.open = true; G.audio.play('item');
     const n = G.R.int(1, 3);
     for (let i = 0; i < n; i++) G.R.chance(0.4) ? G.dropGold(L, pr.x + 0.5, pr.y + 0.5, G.R.int(L.depth * 5, L.depth * 15 + 10)) : G.dropItem(L, pr.x + 0.5, pr.y + 0.5, G.rollLoot(L.depth + 1, 0.5));
+  } else if (pr.type === 'sarco' && !pr.open) {
+    pr.open = true; G.audio.play('break');
+    if (G.R.chance(0.3)) {
+      const m = G.makeMonster(G.R.pick(G.zoneOf(L.depth).mon.slice(1, 3)), L.depth, pr.x + 0.5, pr.y + 1.5); m.state = 'hunt'; L.monsters.push(m);
+      G.msg('¡Algo se levanta del sarcófago!', '#ff8a6a');
+    }
+    G.R.chance(0.5) ? G.dropGold(L, pr.x + 0.5, pr.y + 0.5, G.R.int(L.depth * 4, L.depth * 12 + 10)) : G.dropItem(L, pr.x + 0.5, pr.y + 0.5, G.rollLoot(L.depth + 1, 0.4));
   } else if (pr.type === 'altar' && !pr.used) {
     pr.used = true; p.buffs[pr.kind] = 90; G.recalc(p); G.audio.play('heal');
     G.msg({ fuerza: 'Altar de fuerza: +50% de daño durante 90 s.', presteza: 'Altar de presteza: +30% de velocidad de ataque durante 90 s.',
@@ -191,8 +198,8 @@ function updateHover() {
     if (Math.hypot(mx - sx, my - sy + 25) < 26) { hover.npc = n; return; }
   }
   for (const pr of L.props) {
-    if (!pr.solid || pr.type === 'torch') continue;
-    if (pr.type === 'chest' && pr.open || pr.type === 'altar' && pr.used) continue;
+    if (!pr.solid || ['torch', 'pillar', 'brazier'].includes(pr.type)) continue;
+    if ((pr.type === 'chest' || pr.type === 'sarco') && pr.open || pr.type === 'altar' && pr.used || pr.type === 'barrel' && pr.broken) continue;
     if (L.light[L.idx(pr.x, pr.y)] <= 0) continue;
     const [sx, sy] = G.render.worldToScreen(pr.x + 0.5, pr.y + 0.5);
     if (Math.hypot(mx - sx, my - sy + 14) < 20) { hover.prop = pr; return; }
@@ -369,6 +376,8 @@ function frame(now) {
         G.updateMonsters(L, dt);
         G.updateProjectiles(L, dt);
         updateEffects(L, dt);
+        for (const pr of L.props) if (pr.light && G.dist(pr.x, pr.y, p.x, p.y) < 12 && G.R() < dt * 8) G.spark(L, pr.x + 0.5, pr.y + 0.5, 50, G.R() < 0.5 ? 'rgba(255,170,60,1)' : 'rgba(255,90,20,1)');
+        G.updateParticles(L, dt);
         G.updateLight(L, p.x, p.y, p.light);
       }
       saveT += dt; if (saveT > 20) { saveT = 0; G.save(); }

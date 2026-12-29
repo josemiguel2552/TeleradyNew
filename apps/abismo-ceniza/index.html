@@ -16,9 +16,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .dim{color:var(--dim)}.gold{color:var(--gold)}.blue{color:var(--blue)}.red{color:#ff6a5a}
 /* Barra inferior */
-#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,4,3,.92) 35%);pointer-events:none}
+#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:10px 12px calc(8px + env(safe-area-inset-bottom));pointer-events:none;
+ background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 46px),repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 23px),linear-gradient(#4a4642,#2c2926 60%,#1e1c1a);
+ border-top:3px solid #6e6862;box-shadow:inset 0 2px 0 #8a837a,inset 0 -2px 0 #111,0 -6px 18px rgba(0,0,0,.7)}
+#stats-strip{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;color:#d8cdb8;text-shadow:0 1px 0 #000}
+#stats-strip span b{color:#f3e2c6;margin-left:3px}#stats-strip .pts{color:var(--gold)}
 #hud>*{pointer-events:auto}
-.bar{position:relative;height:22px;background:#1a1411;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.bar{position:relative;height:24px;background:#0e0c0a;border:2px solid #1a1714;outline:1px solid #7a726a;border-radius:2px;overflow:hidden;box-shadow:inset 0 2px 6px #000}
 .bar i{position:absolute;inset:0 auto 0 0;display:block;transition:width .12s}
 .bar span{position:relative;display:block;text-align:center;font-size:13px;font-weight:700;line-height:20px;text-shadow:0 1px 2px #000}
 #lifeFill{background:linear-gradient(#c43a40,var(--life))}#lifeFill.pois{background:linear-gradient(#6aa83a,#3e6a22)}
@@ -29,11 +33,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #xp{height:5px;background:#1a1411;border-radius:3px;overflow:hidden;grid-column:1/-1}#xpFill{height:100%;background:var(--gold);width:0}
 #center{display:flex;gap:8px;align-items:center}
 #belt{display:flex;gap:4px}
-.bslot,.cell,.slot{position:relative;width:44px;height:44px;background:#120e0b;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;padding:0}
+.bslot,.cell,.slot{position:relative;width:44px;height:44px;background:#120e0b;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center;padding:0}
+.bslot{border:2px solid #1a1714;outline:1px solid #6e6862;box-shadow:inset 0 2px 6px #000}
 .bslot em{position:absolute;right:3px;bottom:1px;font-size:11px;color:var(--dim);font-style:normal}
 .ic{font-size:22px;line-height:1}.ic.bad{opacity:.45;filter:grayscale(1)}
 #spellBtn{--c:#ff7a1a;width:58px;height:58px;border-radius:50%;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,var(--c),#1a1411 70%);box-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
-.hb{min-height:36px;padding:4px 10px;background:#1c1612;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.hb{min-height:36px;padding:4px 10px;background:linear-gradient(#5a544e,#38332f);border:1px solid #1a1714;box-shadow:inset 0 1px 0 #8a837a;border-radius:2px;font:700 12px "Alegreya SC",serif;letter-spacing:.02em;color:#efe3cc;text-shadow:0 1px 0 #000}
 .hb.alert{border-color:var(--gold);color:var(--gold)}
 #where{font-family:"Alegreya SC",serif;font-size:14px;color:#cdbb9c}
 #spellName{font-size:12px;color:var(--dim);text-align:center;max-width:120px}
@@ -44,13 +49,13 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #target .bar{height:6px;margin-top:3px}#target .bar i{background:#b02a2a}
 #bossbar{position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(520px,86vw);text-align:center;pointer-events:none}
 #bossbar b{font-family:"Alegreya SC",serif;color:var(--gold);text-shadow:0 2px 4px #000}#bossbar .bar{height:10px}#bossbar .bar i{background:linear-gradient(#e0703a,#8a2a12)}
-#log{position:fixed;left:12px;bottom:118px;max-width:min(460px,70vw);display:grid;gap:3px;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
+#log{position:fixed;left:12px;bottom:150px;max-width:min(460px,70vw);display:grid;gap:3px;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
 #log .old{opacity:0;transition:opacity 2s}
 #banner{position:fixed;top:30%;left:0;right:0;text-align:center;font:900 clamp(26px,5vw,46px)/1.1 "Alegreya SC",serif;color:#e9dcc0;text-shadow:0 3px 12px #000,0 0 30px rgba(224,112,58,.4);opacity:0;transition:opacity 1s;pointer-events:none;padding:0 16px}
 #banner.show{opacity:1}
 #topbtns{position:fixed;top:10px;right:10px;display:flex;gap:6px}
 /* Paneles */
-.panel{position:fixed;top:12px;bottom:112px;width:min(400px,calc(100vw - 24px));background:rgba(20,16,12,.97);border:1px solid var(--line);border-radius:6px;padding:14px;overflow:auto;box-shadow:0 10px 40px #000;touch-action:pan-y}
+.panel{position:fixed;top:12px;bottom:150px;width:min(400px,calc(100vw - 24px));background:rgba(20,16,12,.97);border:1px solid var(--line);border-radius:6px;padding:14px;overflow:auto;box-shadow:0 10px 40px #000;touch-action:pan-y}
 .panel.l{left:12px}.panel.r{right:12px}
 .panel h2{margin:0 0 10px;font:700 22px/1.1 "Alegreya SC",serif;color:#e7d3ae;display:flex;justify-content:space-between;align-items:center}
 .close{background:none;border:1px solid var(--line);border-radius:4px;width:36px;height:36px;font-size:18px}
@@ -66,14 +71,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .acts .ghost{background:transparent}
 button:disabled{opacity:.4;cursor:default}
 #gold{color:var(--gold);margin:8px 0 0;text-align:right}
-.st{display:grid;grid-template-columns:1fr 50px 44px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #241c15}
+.st{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #241c15}
 .st b{text-align:right}.st button{height:34px;background:#3a2414;border:1px solid #6a4026;border-radius:4px}
 .derived{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:12px 0;font-size:14px}.derived b{text-align:right}
 .spell{display:block;width:100%;text-align:left;background:#120e0b;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:6px}
 .spell.on{border-color:var(--gold)}.spell i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
 .spell span{display:block;font-size:13px;color:var(--dim)}
 .ware{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #241c15;font-size:14px}
-#talkp{top:auto;bottom:112px;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 24px))}
+#talkp{top:auto;bottom:150px;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 24px))}
 /* Pantallas */
 .screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 35%,rgba(70,30,14,.55),rgba(6,5,4,.97) 70%);overflow:auto;touch-action:pan-y}
 .screen[hidden],[hidden]{display:none!important}
@@ -92,7 +97,7 @@ button:disabled{opacity:.4;cursor:default}
  #hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"l r" "c c"}
  .side.left{grid-area:l}.side.right{grid-area:r}#center{grid-area:c;justify-content:center}
  .bslot{width:42px;height:42px}#spellBtn{width:54px;height:54px}
- .panel{bottom:170px}#talkp{bottom:170px}#log{bottom:auto;top:64px;font-size:13px;max-width:calc(100vw - 24px)}.hb{padding:4px 7px}
+ .panel{bottom:210px}#talkp{bottom:210px}#log{bottom:auto;top:64px;font-size:13px;max-width:calc(100vw - 24px)}.hb{padding:4px 7px}
 }
 @media(prefers-reduced-motion:reduce){#banner{transition:none}}
 </style>
@@ -122,6 +127,7 @@ button:disabled{opacity:.4;cursor:default}
     <div class="row"><button class="hb" data-open="spellp">Hechizos</button></div>
   </div>
   <div id="xp" style="grid-column:1/-1"><div id="xpFill"></div></div>
+  <div id="stats-strip"></div>
 </div>
 
 <section class="panel r" id="invp" hidden>
@@ -159,6 +165,7 @@ button:disabled{opacity:.4;cursor:default}
 <script src="js/core.js"></script>
 <script src="js/data.js"></script>
 <script src="js/items.js"></script>
+<script src="js/textures.js"></script>
 <script src="js/world.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/render.js"></script>
