@@ -12,6 +12,7 @@ ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def want(k): return not ONLY or k in ONLY
 MP = os.path.join(bl.OUT, 'env.json'); man = json.load(open(MP))
 
+bl.WEATHER = {'wall': 0.08, 'fine': 0.045}
 def mats():
     return {
         'wall': bl.stone_mat('wall', base=(0.17, 0.155, 0.14), var=0.4, rough=0.85, bump=0.9, scale=5, wet=0.6, dirt=0.9, streaks=0.7),
@@ -53,23 +54,23 @@ def lathe(name, prof, mat, loc=(0, 0, 0), seg=28):
     for p in me.polygons: p.use_smooth = True
     return o
 
+_WM = {}
 def blocks(M, a0, a1, z0, z1, ori, rng, depth=WT):
-    """Sillares en una franja del muro: ori 'x' (muro O-E) o 'y' (muro N-S)."""
-    z = z0
-    while z < z1 - 0.05:
-        h = min(rng.uniform(0.26, 0.4), z1 - z)
-        if z1 - (z + h) < 0.12: h = z1 - z
-        p = a0 - rng.uniform(0, 0.3)
-        while p < a1 - 0.02:
-            ln = rng.uniform(0.34, 0.7); a, b = max(p, a0), min(p + ln, a1)
-            if b - a > 0.06:
-                c = (a + b) / 2; dd = depth + rng.uniform(-0.04, 0.05)
-                if ori == 'x': box('b', (c, 0, z + h / 2), (b - a - 0.025, dd, h - 0.025), M['wall'], rot=(rng.uniform(-.03, .03), 0, rng.uniform(-.02, .02)), bevel=rng.uniform(0.025, 0.05), seg=3)
-                else: box('b', (0, -c, z + h / 2), (dd, b - a - 0.025, h - 0.025), M['wall'], rot=(0, rng.uniform(-.03, .03), rng.uniform(-.02, .02)), bevel=rng.uniform(0.025, 0.05), seg=3)
-            p += ln
-        z += h
-    if ori == 'x': box('core', ((a0 + a1) / 2, 0, (z0 + z1) / 2), (a1 - a0 - 0.05, depth - 0.06, z1 - z0), M['mortar'], bevel=0)
-    else: box('core', (0, -(a0 + a1) / 2, (z0 + z1) / 2), (depth - 0.06, a1 - a0 - 0.05, z1 - z0), M['mortar'], bevel=0)
+    """Franja de muro esculpida con el mismo mapa de mampostería que los muros (continúa su textura)."""
+    import surf
+    t = surf.wall_tex()
+    try: ok = _WM['m'].name in bpy.data.materials
+    except Exception: ok = False
+    if not ok: _WM['m'] = surf.tex_mat('wstone', t, rough=0.88, bump=0.8)
+    m = _WM['m']; A = 0.07; d = depth / 2
+    if ori == 'x':
+        box('core', ((a0 + a1) / 2, 0, (z0 + z1) / 2), (a1 - a0, depth - 2 * (A + 0.03), z1 - z0), M['mortar'], bevel=0)
+        surf.face('fs', t, m, (a0, -d, z0), (1, 0, 0), (0, 0, 1), (0, -1, 0), a1 - a0, z1 - z0, (1 + a0) % t['Lm'], z0, A)
+        surf.face('fn', t, m, (a1, d, z0), (-1, 0, 0), (0, 0, 1), (0, 1, 0), a1 - a0, z1 - z0, 4.0, z0, A)
+    else:
+        box('core', (0, -(a0 + a1) / 2, (z0 + z1) / 2), (depth - 2 * (A + 0.03), a1 - a0, z1 - z0), M['mortar'], bevel=0)
+        surf.face('fe', t, m, (d, -a0, z0), (0, -1, 0), (0, 0, 1), (1, 0, 0), a1 - a0, z1 - z0, (4.1 + a0) % t['Lm'], z0, A)
+        surf.face('fw', t, m, (-d, -a1, z0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), a1 - a0, z1 - z0, 5.0, z0, A)
 
 def arch_pts(w, spring, n=12):
     r = w * 0.8; cx = -w / 2 + r; a1 = math.acos(-cx / r)

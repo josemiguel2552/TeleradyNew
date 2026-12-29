@@ -49,8 +49,21 @@ def frame(w, h, P, ax, ay):
     cam.location = Pc - LOOK * 40
     cam.data.clip_start = 0.1; cam.data.clip_end = 100
 
+WEATHER = {}   # nombre de material -> amplitud: rompe aristas limpias de la piedra antes de renderizar
+def weather_all():
+    for o in list(bpy.context.scene.objects):
+        if o.type != 'MESH' or o.get('weathered') or not o.data.materials or not o.data.materials[0]: continue
+        mn = o.data.materials[0].name.split('.')[0]
+        if mn not in WEATHER: continue
+        amp = WEATHER[mn]; o['weathered'] = 1
+        s1 = o.modifiers.new('ws', 'SUBSURF'); s1.levels = s1.render_levels = 3; s1.subdivision_type = 'SIMPLE'
+        for k, (sc_, a) in enumerate(((0.3, amp), (0.07, amp * 0.45))):
+            tx = bpy.data.textures.get(f'wtx{k}') or bpy.data.textures.new(f'wtx{k}', 'CLOUDS'); tx.noise_scale = sc_; tx.noise_depth = 2
+            d = o.modifiers.new(f'wd{k}', 'DISPLACE'); d.texture = tx; d.strength = a; d.texture_coords = 'GLOBAL'
+
 def render(path):
     sc = bpy.context.scene
+    if WEATHER: weather_all()
     full = os.path.join(OUT, path); os.makedirs(os.path.dirname(full), exist_ok=True)
     sc.render.filepath = full
     bpy.ops.render.render(write_still=True)

@@ -7,8 +7,8 @@ from bl import prim, box
 import bpy, bmesh
 from mathutils import Euler, Vector, Matrix
 
-SC = 1.25                     # personajes algo mayores que la escala del mundo
-FW, FH, AX, AY = 200, 168, 100, 134
+SC = 1.45                     # personajes algo mayores que la escala del mundo
+FW, FH, AX, AY = 224, 200, 112, 160
 SS = 2                        # supermuestreo
 ANIMS = [('idle', 4), ('walk', 8), ('attack', 10), ('hit', 4), ('death', 10)]
 TMP = '/tmp/abismo_frames2'
@@ -122,13 +122,13 @@ def mats():
     return {
         'skin': bl.simple_mat('skin', (0.42, 0.26, 0.19), rough=0.55, bump=0.15, bscale=80, noise_col=0.15),
         'mail': chainmail(),
-        'plate': bl.metal_mat('plate', (0.5, 0.5, 0.5), rough=0.36, rust=0.08, scratch=1.3),
-        'dplate': bl.metal_mat('dplate', (0.24, 0.23, 0.23), rough=0.45, rust=0.15, scratch=1.3),
+        'plate': bl.metal_mat('plate', (0.46, 0.45, 0.43), rough=0.44, rust=0.18, scratch=1.6),
+        'dplate': bl.metal_mat('dplate', (0.22, 0.21, 0.2), rough=0.5, rust=0.3, scratch=1.6),
         'steel': bl.metal_mat('steel', (0.6, 0.6, 0.62), rough=0.25, scratch=0.8),
         'brass': bl.metal_mat('brass', (0.5, 0.33, 0.12), rough=0.35, rust=0.1),
-        'leather': bl.simple_mat('leather', (0.075, 0.045, 0.028), rough=0.62, bump=0.5, bscale=90, noise_col=0.4),
+        'leather': bl.simple_mat('leather', (0.085, 0.052, 0.03), rough=0.7, bump=0.5, bscale=90, noise_col=0.4),
         'dleather': bl.simple_mat('dleather', (0.035, 0.022, 0.015), rough=0.7, bump=0.5, bscale=90, noise_col=0.4),
-        'cloth': bl.simple_mat('cloth', (0.21, 0.025, 0.02), rough=0.9, bump=0.6, bscale=120, noise_col=0.35, sheen=0.7),
+        'cloth': bl.simple_mat('cloth', (0.17, 0.022, 0.018), rough=0.92, bump=0.9, bscale=160, noise_col=0.45, sheen=0.8),
         'trou': bl.simple_mat('trou', (0.045, 0.04, 0.036), rough=0.9, bump=0.5, bscale=120, noise_col=0.35, sheen=0.4),
         'wood': bl.simple_mat('wood', (0.12, 0.07, 0.035), rough=0.7, bump=0.5, bscale=40, noise_col=0.45),
         'paint': bl.simple_mat('paint', (0.2, 0.03, 0.02), rough=0.6, bump=0.6, bscale=25, noise_col=0.5),
@@ -171,16 +171,16 @@ def bone_mat():
 def human_body(M, female=True):
     w = 0.92 if female else 1.0
     V = [(0, 0, 0.97), (0, 0, 1.1), (0, 0.01, 1.28), (0, 0, 1.42), (0, 0.005, 1.52), (0, 0.01, 1.6)]   # 0-5 tronco y cuello
-    R = [(0.15 * w, 0.1), (0.13 * w, 0.095), (0.15 * w, 0.11), (0.16 * w, 0.1), (0.055, 0.055), (0.05, 0.05)]
+    R = [(0.16 * w, 0.11), (0.14 * w, 0.1), (0.165 * w, 0.12), (0.18 * w, 0.11), (0.06, 0.06), (0.055, 0.055)]
     E = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]
     for k in (-1, 1):
         i = len(V)
         V += [(k * 0.17 * w, 0, 1.46), (k * 0.205, 0, 1.31), (k * 0.21, 0.005, 1.17), (k * 0.215, 0.015, 1.04), (k * 0.22, 0.02, 0.93), (k * 0.222, 0.028, 0.84)]
-        R += [0.062, 0.05, 0.042, 0.04, 0.033, 0.036]
+        R += [0.068, 0.056, 0.046, 0.043, 0.035, 0.038]
         E += [(3, i), (i, i + 1), (i + 1, i + 2), (i + 2, i + 3), (i + 3, i + 4), (i + 4, i + 5)]
         j = len(V)
         V += [(k * 0.1, 0, 0.92), (k * 0.105, 0.012, 0.72), (k * 0.11, 0.012, 0.51), (k * 0.11, 0, 0.3), (k * 0.11, -0.01, 0.09), (k * 0.11, 0.08, 0.035), (k * 0.11, 0.15, 0.03)]
-        R += [0.095, 0.08, 0.055, 0.052, 0.04, (0.045, 0.035), (0.04, 0.025)]
+        R += [0.1, 0.085, 0.06, 0.056, 0.045, (0.05, 0.04), (0.045, 0.028)]
         E += [(0, j), (j, j + 1), (j + 1, j + 2), (j + 2, j + 3), (j + 3, j + 4), (j + 4, j + 5), (j + 5, j + 6)]
     body = skin_mesh('body', V, E, R)
     # materiales por zona
@@ -193,6 +193,7 @@ def human_body(M, female=True):
         elif ax >= 0.17 and c.z > 1.12: p.material_index = 1                      # mangas
         elif ax >= 0.17 and c.z > 0.86: p.material_index = 2                      # antebrazo de cuero
         elif ax >= 0.17: p.material_index = 4                                     # mano enguantada
+        elif c.z > 0.6: p.material_index = 1                                      # quijotes de malla
         elif c.z > 0.36: p.material_index = 3                                     # calzas
         else: p.material_index = 4                                                # botas
     return body
@@ -230,13 +231,12 @@ def warrior(arm, M):
     # cinturón y sobreveste
     belt = P('torus', 'belt', (0, 0, 0.99), (0.165, 0.115, 0.3), M['leather'], minor=0.15, seg=32); rigid(belt, arm, 'hips')
     bk = B('buckle', (0, 0.12, 0.99), (0.055, 0.02, 0.05), M['brass'], bevel=0.006); rigid(bk, arm, 'hips')
-    for sgn in (1, -1):
-        pts = [(-0.14, 1.42), (0.14, 1.42), (0.15, 0.62), (0.1, 0.58), (0.04, 0.63), (-0.03, 0.57), (-0.1, 0.62), (-0.15, 0.6)]
+    skirt(arm, M)
+    for sgn in (1,):   # pechera de tela sobre la cota, bajo la coraza
+        pts = [(-0.15, 1.42), (0.15, 1.42), (0.16, 1.0), (-0.16, 1.0)]
         tb = solid_outline('tabard', pts, 'xz', 0.01, M['cloth'])
-        tb.location = (0, sgn * 0.13, 0); ctx_active(tb); bpy.ops.object.transform_apply(location=True)
-        sd = tb.modifiers.new('sub', 'SUBSURF'); sd.levels = 2; sd.subdivision_type = 'SIMPLE'
-        tx = bpy.data.textures.new('f', 'STUCCI'); tx.noise_scale = 0.09; dm = tb.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.025
-        apply_all(tb); rigid(tb, arm, 'hips')
+        tb.location = (0, sgn * 0.125, 0); ctx_active(tb); bpy.ops.object.transform_apply(location=True)
+        apply_all(tb); rigid(tb, arm, 'chest')
     em = solid_outline('emblem', [(0, 1.33), (0.06, 1.27), (0, 1.17), (-0.06, 1.27)], 'xz', 0.004, M['brass'], bevel=0.002)
     em.location = (0, 0.142, 0); ctx_active(em); bpy.ops.object.transform_apply(location=True); rigid(em, arm, 'chest')
     # espada en la mano derecha (hoja hacia delante)
@@ -260,6 +260,43 @@ def warrior(arm, M):
     for o in sh:
         o.rotation_euler = Euler((0, 0, -math.pi / 2)); o.location = (-0.3, 0.07, 1.02)
         ctx_active(o); bpy.ops.object.transform_apply(location=True, rotation=True); rigid(o, arm, 'foreL')
+
+def skirt(arm, M, top=1.0, bot=0.5, rt=(0.185, 0.135), rb=(0.27, 0.22), folds=9, mat='cloth', slit=True):
+    """Faldón de sobreveste con pliegues; pesos repartidos entre cadera y muslos para que siga las piernas."""
+    import numpy as np
+    nu, nv = 48, 14; V = []; F = []
+    rng = random.Random(4)
+    hem = [rng.uniform(-0.035, 0.02) for _ in range(nu)]
+    for j in range(nv + 1):
+        t = j / nv; z = top + (bot - top) * t
+        for i in range(nu):
+            th = i / nu * math.tau
+            if slit and (abs(math.sin(th / 2)) < 0.05 or abs(math.cos(th / 2)) < 0.05) and t > 0.35: th += 0.0
+            fold = (0.006 + 0.022 * t) * math.sin(folds * th + 0.8 * math.sin(3 * th))
+            rx = rt[0] + (rb[0] - rt[0]) * t + fold; ry = rt[1] + (rb[1] - rt[1]) * t + fold
+            zz = z + (hem[i] * t * t if j == nv else 0)
+            V.append((rx * math.sin(th), ry * math.cos(th), zz))
+    for j in range(nv):
+        for i in range(nu):
+            a, b = j * nu + i, j * nu + (i + 1) % nu
+            if slit and j > nv * 0.4 and i in (0, nu // 2): continue   # aberturas delante y detrás para andar
+            F.append((a, b, b + nu, a + nu))
+    me = bpy.data.meshes.new('skirt'); me.from_pydata(V, [], F); me.update()
+    o = bpy.data.objects.new('skirt', me); bpy.context.scene.collection.objects.link(o); me.materials.append(M[mat])
+    so = o.modifiers.new('so', 'SOLIDIFY'); so.thickness = 0.008
+    sd = o.modifiers.new('sd', 'SUBSURF'); sd.levels = 1
+    tx = bpy.data.textures.new('sk', 'STUCCI'); tx.noise_scale = 0.06; dm = o.modifiers.new('d', 'DISPLACE'); dm.texture = tx; dm.strength = 0.012
+    apply_all(o)
+    for p_ in o.data.polygons: p_.use_smooth = True
+    gh = o.vertex_groups.new(name='hips'); gl = o.vertex_groups.new(name='thighL'); gr = o.vertex_groups.new(name='thighR')
+    for v in o.data.vertices:
+        t = max(0.0, min(1.0, (top - v.co.z) / (top - bot)))
+        side = max(-1.0, min(1.0, v.co.x / 0.12))
+        w = min(1.0, t * 1.3) * abs(side) ** 0.7
+        gh.add([v.index], 1 - w, 'REPLACE')
+        (gl if v.co.x < 0 else gr).add([v.index], w, 'REPLACE')
+    m = o.modifiers.new('arm', 'ARMATURE'); m.object = arm
+    return o
 
 def attach_weapon(parts, arm, bone, at, pitch):
     for o in parts:
@@ -444,7 +481,7 @@ def setup(kind):
 
 def build(kind, only_test=False):
     arm = setup(kind)
-    from PIL import Image
+    from PIL import Image, ImageFilter
     os.makedirs(TMP, exist_ok=True)
     total = sum(n for _, n in ANIMS)
     sheet = Image.new('RGBA', (FW * total, FH * 8), (0, 0, 0, 0))
@@ -456,7 +493,7 @@ def build(kind, only_test=False):
                 t = f / n if an in ('walk', 'idle') else (f / (n - 1) if n > 1 else 0)
                 pose(arm, an, t, kind); bpy.context.view_layer.update()
                 pth = f'{TMP}/{kind}_{d}_{col}.png'; sc.render.filepath = pth; bpy.ops.render.render(write_still=True)
-                im = Image.open(pth).resize((FW, FH), Image.LANCZOS)
+                im = Image.open(pth).resize((FW, FH), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=70, threshold=2))
                 sheet.alpha_composite(im, (col * FW, d * FH)); col += 1
     sheet.save(os.path.join(bl.OUT, 'chars', kind + '.png'), optimize=True)
     return {'img': f'chars/{kind}.png', 'fw': FW, 'fh': FH, 'ax': AX, 'ay': AY, 'anims': {a: n for a, n in ANIMS}, 'order': [a for a, _ in ANIMS]}

@@ -12,6 +12,7 @@ man = {'tile': [128, 64], 'floors': [], 'walls': {}, 'props': {}}
 ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def want(k): return not ONLY or k in ONLY
 
+bl.WEATHER = {'wall': 0.05, 'cap': 0.04}
 def mats():
     return {
         'floor': bl.stone_mat('floor', base=(0.1, 0.092, 0.084), var=0.6, rough=0.75, bump=1.2, scale=4, wet=0.0, dirt=1.0, streaks=0.5),
@@ -238,6 +239,16 @@ def build_floor_sheet2(N=8, seed=23):
             fn = f'env/fl_{i}_{j}.png'; crop.save(os.path.join(bl.OUT, fn)); man['floors'].append(fn)
 
 
+def build_floor_sheet4(N=8, seed=31):
+    """Suelo continuo esculpido desde un mapa pintado de losas irregulares (sin piezas sueltas)."""
+    reset(48); lights(key=3.4, fill=0.9)
+    t = surf.flagstones('floor', Sm=N * T, seed=seed)
+    m = surf.tex_mat('fstone', t, rough=0.8, bump=0.9)
+    S = N * T
+    # rejilla un poco mayor que el área para que el recorte no muestre bordes
+    surf.face('floor', t, m, (-0.5, 0.5, 0), (1, 0, 0), (0, -1, 0), (0, 0, 1), S + 1, S + 1, (S - 0.5) % S, (0.5) % S, 0.06, res=32)
+    finish_floor_sheet(N, random.Random(seed))
+
 def build_floor_sheet3(N=8, seed=29):
     """Losas rectangulares grandes por hiladas, con piezas rotas, hundidas y zonas de piedra menuda."""
     reset(48); lights(key=3.4, fill=0.9)
@@ -326,6 +337,49 @@ def finish_floor_sheet(N, rng):
             ImageDraw.Draw(mask).polygon([(66, -1), (134, 34), (66, 69), (-2, 34)], fill=255)
             crop.putalpha(Image.composite(crop.getchannel('A'), mask, mask))
             fn = f'env/fl_{i}_{j}.png'; crop.save(os.path.join(bl.OUT, fn)); man['floors'].append(fn)
+
+# ---------------- Muros esculpidos (sistema nuevo) ----------------
+import surf
+_TEX = {}
+def wall_tex(): return surf.wall_tex()
+
+def wall_mats():
+    t = wall_tex()
+    return {'stone': surf.tex_mat('wstone', t, rough=0.88, bump=0.8),
+            'core': bl.simple_mat('wcore', (0.02, 0.018, 0.016), rough=1),
+            'crest': bl.simple_mat('crest', (0.018, 0.016, 0.014), rough=0.95, bump=1.0, bscale=25, noise_col=0.6)}
+
+def wall_piece2(mask, phase=0, wh=None, M=None):
+    """Muro de mampostería continua: caras esculpidas por el mapa de relieve; sin bloques."""
+    wh = wh or WH; t = wall_tex(); M = M or wall_mats(); h = WT / 2; A = 0.07
+    regs = [('c', -h, h, -h, h)]
+    if mask & 2: regs.append(('e', h, T / 2, -h, h))
+    if mask & 8: regs.append(('w', -T / 2, -h, -h, h))
+    if mask & 1: regs.append(('n', -h, h, h, T / 2))
+    if mask & 4: regs.append(('s', -h, h, -T / 2, -h))
+    horiz = bool(mask & 10) or not (mask & 5)
+    for (k, x0, x1, y0, y1) in regs:
+        ix = 0.0 if (k in 'ew') else 2 * (A + 0.03); iy = 0.0 if (k in 'ns') else 2 * (A + 0.03)
+        box('core', ((x0 + x1) / 2, (y0 + y1) / 2, wh / 2), (x1 - x0 - ix, y1 - y0 - iy, wh), M['core'], bevel=0)
+        south = (k in 'cew') and not (k == 'c' and mask & 4)
+        east = (k in 'cns') and not (k == 'c' and mask & 2)
+        if k == 'c' and not (mask & 10) and (mask & 5): south = not (mask & 4)
+        if south:   # cara visible sur (-Y); u a lo largo de +X
+            u0 = (2 * phase + 1 + x0) % t['Lm']
+            surf.face('fs', t, M['stone'], (x0, y0, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0), x1 - x0, wh, u0, 0.0, A)
+        if east:    # cara visible este (+X); u a lo largo de -Y
+            u0 = (2 * phase + 1 - y1) % t['Lm'] + 3.1
+            surf.face('fe', t, M['stone'], (x1, y1, 0), (0, -1, 0), (0, 0, 1), (1, 0, 0), y1 - y0, wh, u0, 0.0, A)
+        surf.rubble_crest('cr', ((x0 + x1) / 2, (y0 + y1) / 2, wh + 0.02), (x1 - x0 + 0.04, y1 - y0 + 0.04, 0.12), M['crest'], seed=mask)
+
+def build_walls2(masks=range(16), phases=range(4)):
+    man['walls2'] = {}
+    for mask in masks:
+        for ph in phases:
+            reset(40); lights(key=3.2, fill=0.8)
+            wall_piece2(mask, ph)
+            frame(136, 200, (0, 0, 0), 68, 166)
+            fn = f'env/w2_{mask}_{ph}.png'; render(fn); man['walls2'][f'{mask}_{ph}'] = fn
 
 # ---------------- Muros ----------------
 def course_blocks(M, x0, x1, y0, y1, along, rng, z0=0.0, z1=WH, rowh=(0.26, 0.4)):
@@ -472,7 +526,7 @@ def build_wall_variants():
             reset(40); lights(key=3.2, fill=0.8)
             M = mats(); M['bone'] = bl.simple_mat('bone', (0.42, 0.37, 0.28), rough=0.6, bump=0.4, bscale=50, noise_col=0.3)
             rng = random.Random(hash(kind) % 1000 + mask)
-            wall_piece(M, mask, 0); wall_feature(M, mask, kind, rng)
+            wall_piece2(mask, 0); wall_feature(M, mask, kind, rng)
             frame(136, 200, (0, 0, 0), 68, 166)
             fn = f'env/wall{mask}_{kind}.png'; render(fn); man['wallv'][f'{mask}_{kind}'] = fn
 
@@ -482,7 +536,7 @@ def build_low_walls():
     old = WH; WH = 0.55
     for mask in range(16):
         reset(32); lights(key=3.2, fill=0.8)
-        M = mats(); wall_piece(M, mask, 0)
+        wall_piece2(mask, 0, wh=WH)
         frame(136, 200, (0, 0, 0), 68, 166)
         render(f'env/low{mask}.png'); man['low'][mask] = f'env/low{mask}.png'
     WH = old
@@ -490,8 +544,7 @@ def build_low_walls():
 def build_walls():
     for mask in range(16):
         reset(40); lights(key=3.2, fill=0.8)
-        M = mats(); wall_piece(M, mask, 0)
-        # suelo bajo el muro para que el pie se funda con el pavimento
+        wall_piece2(mask, 0)
         frame(136, 200, (0, 0, 0), 68, 166)
         render(f'env/wall{mask}.png'); man['walls'][mask] = f'env/wall{mask}.png'
 
@@ -533,17 +586,18 @@ def build_arch():
 # ---------------- Columna ----------------
 def build_column():
     reset(48); lights(key=3.2, fill=0.8)
-    M = mats(); rng = random.Random(5)
-    box('base', (0, 0, 0.12), (0.9, 0.9, 0.24), M['wall'], bevel=0.05)
-    box('base2', (0, 0, 0.3), (0.74, 0.74, 0.14), M['wall'], bevel=0.04)
-    z = 0.37
-    while z < WH - 0.45:
-        hh = rng.uniform(0.38, 0.5)
-        o = prim('cyl', 'drum', (0, 0, z + hh / 2), (0.3, 0.3, hh - 0.025), M['wall'], rot=(0, 0, rng.uniform(0, 6)), seg=20)
-        m = o.modifiers.new('bv', 'BEVEL'); m.width = 0.03; m.segments = 2
-        z += hh
-    box('cap1', (0, 0, WH - 0.35), (0.72, 0.72, 0.16), M['wall'], bevel=0.04)
-    box('cap2', (0, 0, WH - 0.15), (0.9, 0.9, 0.24), M['wall'], bevel=0.05)
+    M = mats(); bl.WEATHER = {'wall': 0.085}
+    import bmesh
+    prof = [(0.0, 0), (0.46, 0), (0.46, 0.2), (0.4, 0.24), (0.4, 0.3), (0.34, 0.36), (0.31, 0.42), (0.29, 0.6),
+            (0.275, 1.6), (0.26, WH - 0.62), (0.3, WH - 0.55), (0.3, WH - 0.5), (0.36, WH - 0.4), (0.44, WH - 0.3), (0.46, WH - 0.22), (0.46, WH), (0.0, WH)]
+    me = bpy.data.meshes.new('col'); bm = bmesh.new(); vs = [bm.verts.new((r, 0, z)) for r, z in prof]
+    for i in range(len(vs) - 1): bm.edges.new((vs[i], vs[i + 1]))
+    bmesh.ops.spin(bm, geom=bm.verts[:] + bm.edges[:], cent=(0, 0, 0), axis=(0, 0, 1), angle=math.tau, steps=16, use_duplicate=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('col', me); bpy.context.scene.collection.objects.link(o); me.materials.append(M['wall'])
+    for p in me.polygons: p.use_smooth = True
+    box('plinth', (0, 0, 0.1), (1.0, 1.0, 0.2), M['wall'], bevel=0.04)
+    box('abacus', (0, 0, WH - 0.1), (1.0, 1.0, 0.2), M['wall'], bevel=0.04)
     frame(96, 200, (0, 0, 0), 48, 176)
     render('env/column.png'); man['props']['column'] = {'img': 'env/column.png', 'w': 96, 'h': 200, 'ax': 48, 'ay': 176}
 
@@ -631,6 +685,10 @@ if os.path.exists(mp):
     for k in ('floors',):
         man[k] = old.get(k, [])
     man['walls'] = old.get('walls', {}); man['low'] = old.get('low', {}); man['floorN'] = old.get('floorN', 0); man['props'] = old.get('props', {}); man['decals'] = old.get('decals', {})
+    man['wallv'] = old.get('wallv', {}); man['walls2'] = old.get('walls2', {})
+if 'walls2' in ONLY: build_walls2()
+if 'wtest' in ONLY: build_walls2([10, 5, 15, 3], [0])
+if 'floor4' in ONLY: build_floor_sheet4()
 if want('floor'): build_floor_sheet3()
 if want('floor2'): build_floor_sheet2()
 if want('low'): build_low_walls()

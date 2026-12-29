@@ -2,7 +2,7 @@
 import json, os
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 env = json.load(open(os.path.join(D, 'env.json')))
-out = {'env': {'floors': env['floors'], 'floorN': env.get('floorN', 0), 'walls': env['walls'], 'low': env.get('low', {}), 'wallv': env.get('wallv', {}), 'props': env['props']}, 'decals': env.get('decals', {})}
+out = {'env': {'floors': env['floors'], 'floorN': env.get('floorN', 0), 'walls': env['walls'], 'low': env.get('low', {}), 'wallv': env.get('wallv', {}), 'walls2': env.get('walls2', {}), 'props': env['props']}, 'decals': env.get('decals', {})}
 for k in ('chars', 'ui', 'fx'):
     p = os.path.join(D, k + '.json')
     if os.path.exists(p): out[k] = json.load(open(p))

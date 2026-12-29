@@ -16,7 +16,7 @@ G.render2 = (() => {
   }
   function load() {
     const M = G.ASSETS; A.env = M.env; A.chars = M.chars;
-    const list = [...M.env.floors, ...Object.values(M.env.walls), ...Object.values(M.env.low || {}), ...Object.values(M.env.wallv || {})];
+    const list = [...M.env.floors, ...Object.values(M.env.walls), ...Object.values(M.env.low || {}), ...Object.values(M.env.wallv || {}), ...Object.values(M.env.walls2 || {})];
     for (const k in M.env.props) { const p = M.env.props[k]; if (p.img) list.push(p.img); if (p.frames) list.push(...p.frames); }
     for (const k in M.chars) list.push(M.chars[k].img);
     for (const k in (M.decals || {})) list.push(M.decals[k].img);
@@ -69,10 +69,10 @@ G.render2 = (() => {
     const px = p.x, py = p.y, pcx = px | 0, pcy = py | 0;
     const blk = new Set();
     for (const pr of L.props) if (pr.solid && pr.occlude !== false) blk.add(pr.y * 4096 + pr.x);
-    const src = [{ x: px, y: py, r: Math.min(4.2, 2.7 + (p.light || 7) * 0.16), i: 0.8, warm: 0.15 }];
+    const src = [{ x: px, y: py, r: Math.min(6.2, 4.4 + (p.light || 7) * 0.18), i: 0.82, warm: 0.12 }];
     for (const pr of L.props) if (pr.light) {
       const k = 1 + Math.sin(t * 9 + pr.x * 3) * 0.05 + Math.sin(t * 23 + pr.y) * 0.035;
-      src.push({ x: pr.lx != null ? pr.lx : pr.x + 0.5, y: pr.ly != null ? pr.ly : pr.y + 0.5, r: (pr.lr || 5.2) * k, i: (pr.li || 1.0) * k, warm: 1 });
+      src.push({ x: pr.lx != null ? pr.lx : pr.x + 0.5, y: pr.ly != null ? pr.ly : pr.y + 0.5, r: (pr.lr || 6.2) * k, i: (pr.li || 1.05) * k, warm: 1 });
     }
     for (const pr of L.projectiles) src.push({ x: pr.x, y: pr.y, r: 2.6, i: 0.9, warm: 0.6 });
     for (const e of L.effects) if (e.type === 'explosion' || e.type === 'nova') src.push({ x: e.x, y: e.y, r: 1.5 + (e.r || 1), i: Math.min(1, e.life * 3), warm: 0.5 });
@@ -96,7 +96,7 @@ G.render2 = (() => {
             const nx = x + dx, ny = y + dy; if (wall(nx, ny)) continue;
             const fx = x + 0.5 + dx * 0.52, fy = y + 0.5 + dy * 0.52, d = Math.hypot(fx - s.x, fy - s.y);
             if (d >= s.r || !clearRay(L, blk, s.x, s.y, nx + 0.5, ny + 0.5)) continue;
-            const f = 1 - d / s.r; best = Math.max(best, s.i * f * f * (3 - 2 * f));
+            const f = 1 - d / s.r; best = Math.max(best, s.i * Math.pow(f, 1.7));
           }
           if (best > 0) l = Math.min(1, l + best * (1 - l) * 0.35 + (best > l ? (best - l) * 0.65 : 0));
           WT[i] = Math.max(WT[i], best * s.warm);
@@ -111,7 +111,7 @@ G.render2 = (() => {
         for (const s of src) {
           const d = Math.hypot(qx - s.x, qy - s.y); if (d >= s.r) continue;
           if (!clearRay(L, blk, s.x, s.y, qx, qy)) continue;
-          const f = 1 - d / s.r, v = s.i * f * f * (3 - 2 * f);
+          const f = 1 - d / s.r, v = s.i * Math.pow(f, 1.7);
           l = Math.min(1, l + v * (1 - l) * 0.35 + (v > l ? (v - l) * 0.65 : 0)); w = Math.max(w, v * s.warm);
         }
         FL[i * 4 + q] = l; WM[i * 4 + q] = w; sum += l; if (w > WT[i]) WT[i] = w;
@@ -233,6 +233,7 @@ G.render2 = (() => {
         const inN = !wall(x, y - 1) && cellV(x, y - 1), inW = !wall(x - 1, y) && cellV(x - 1, y);
         const low = outS && outE && (inN || inW || (!wall(x - 1, y - 1) && cellV(x - 1, y - 1)));
         let img = A.img[(low ? A.env.low : A.env.walls)[mask]];
+        if (!low && A.env.walls2) { const ph = (((mask & 10) || !(mask & 5) ? x : y) % 4 + 4) % 4, w2 = A.env.walls2[mask + '_' + ph]; if (w2 && A.img[w2]) img = A.img[w2]; }
         if (!low) {
           // variantes: contrafuerte, nicho, ruina, cadenas, reja... (fijadas por el nivel o elegidas por posición)
           const key = x + ',' + y; let kind = L.wallDeco && L.wallDeco[key];
