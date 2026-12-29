@@ -16,29 +16,34 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .dim{color:var(--dim)}.gold{color:var(--gold)}.blue{color:var(--blue)}.red{color:#ff6a5a}
 /* Barra inferior */
-#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:10px 12px calc(8px + env(safe-area-inset-bottom));pointer-events:none;
- background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,transparent 2px 46px),repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 23px),linear-gradient(#4a4642,#2c2926 60%,#1e1c1a);
- border-top:3px solid #6e6862;box-shadow:inset 0 2px 0 #8a837a,inset 0 -2px 0 #111,0 -6px 18px rgba(0,0,0,.7)}
+#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:14px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;
+ background:radial-gradient(120% 140% at 50% 120%,#2a211b 0,#15110e 55%,#0c0a08 100%);
+ border-top:1px solid #000;box-shadow:inset 0 1px 0 #8a6a3a,inset 0 2px 0 #2a1e12,0 -10px 30px rgba(0,0,0,.85)}
+#hud::before{content:"";position:absolute;left:50%;top:-11px;width:240px;height:12px;transform:translateX(-50%);background:#15110e;border-top:1px solid #8a6a3a;border-radius:50% 50% 0 0/100% 100% 0 0;pointer-events:none}
 #stats-strip{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;color:#d8cdb8;text-shadow:0 1px 0 #000}
-#stats-strip span b{color:#f3e2c6;margin-left:3px}#stats-strip .pts{color:var(--gold)}
+#stats-strip{color:#a8957a;font-size:12px;letter-spacing:.03em;text-transform:uppercase}#stats-strip span b{color:#f3d9a0;margin-left:4px;font-size:14px;text-transform:none}#stats-strip .pts{color:var(--gold)}
 #hud>*{pointer-events:auto}
-.bar{position:relative;height:24px;background:#0e0c0a;border:2px solid #1a1714;outline:1px solid #7a726a;border-radius:2px;overflow:hidden;box-shadow:inset 0 2px 6px #000}
+.bar{position:relative;height:24px;background:linear-gradient(#050404,#14100d);border:1px solid #000;outline:1px solid #6a5232;outline-offset:1px;border-radius:12px;overflow:hidden;box-shadow:inset 0 3px 8px #000}
+.bar>i{position:absolute;inset:0 auto 0 0;border-radius:12px;transition:width .2s;overflow:hidden}
+.bar>i::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 20% 60%,rgba(255,255,255,.08) 0 2px,transparent 3px 14px);background-size:60px 24px;animation:bub 3s linear infinite}
+.bar::after{content:"";position:absolute;left:6px;right:6px;top:2px;height:7px;border-radius:8px;background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,0));pointer-events:none}
+@keyframes bub{to{background-position:60px -24px}}
 .bar i{position:absolute;inset:0 auto 0 0;display:block;transition:width .12s}
 .bar span{position:relative;display:block;text-align:center;font-size:13px;font-weight:700;line-height:20px;text-shadow:0 1px 2px #000}
-#lifeFill{background:linear-gradient(#c43a40,var(--life))}#lifeFill.pois{background:linear-gradient(#6aa83a,#3e6a22)}
-#manaFill{background:linear-gradient(#4a72e0,var(--mana))}
+#lifeFill{background:linear-gradient(#e0484a,#9a1418 55%,#4a0608)}#lifeFill.pois{background:linear-gradient(#8acb4a,#3e6a22 55%,#1a3008)}
+#manaFill{background:linear-gradient(#5a8aff,#1c3aa8 55%,#08144a)}
 .side{display:grid;gap:5px}
 .side .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .side.right .row{justify-content:flex-end}
-#xp{height:5px;background:#1a1411;border-radius:3px;overflow:hidden;grid-column:1/-1}#xpFill{height:100%;background:var(--gold);width:0}
+#xp{height:4px;background:#050404;border:1px solid #2a2016;border-radius:3px;overflow:hidden;grid-column:1/-1}#xpFill{height:100%;background:linear-gradient(90deg,#8a6a2a,#f0c860);box-shadow:0 0 6px #f0c86088;width:0}
 #center{display:flex;gap:8px;align-items:center}
 #belt{display:flex;gap:4px}
 .bslot,.cell,.slot{position:relative;width:44px;height:44px;background:#120e0b;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center;padding:0}
-.bslot{border:2px solid #1a1714;outline:1px solid #6e6862;box-shadow:inset 0 2px 6px #000}
+.bslot{border:1px solid #000;outline:1px solid #6a5232;background:radial-gradient(#1c1510,#070504);box-shadow:inset 0 2px 8px #000}
 .bslot em{position:absolute;right:3px;bottom:1px;font-size:11px;color:var(--dim);font-style:normal}
 .ic{font-size:22px;line-height:1}.ic.bad{opacity:.45;filter:grayscale(1)}
-#spellBtn{--c:#ff7a1a;width:58px;height:58px;border-radius:50%;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,var(--c),#1a1411 70%);box-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
-.hb{min-height:36px;padding:4px 10px;background:linear-gradient(#5a544e,#38332f);border:1px solid #1a1714;box-shadow:inset 0 1px 0 #8a837a;border-radius:2px;font:700 12px "Alegreya SC",serif;letter-spacing:.02em;color:#efe3cc;text-shadow:0 1px 0 #000}
+#spellBtn{--c:#ff7a1a;width:58px;height:58px;border-radius:50%;border:3px solid #1a120a;outline:2px solid #b8925a;background:radial-gradient(circle at 40% 35%,#fff8 0,var(--c) 18%,#120c08 72%);box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 12px #000}
+.hb{min-height:36px;padding:4px 12px;background:linear-gradient(#3a2c20,#1c140e);border:1px solid #000;outline:1px solid #6a5232;box-shadow:inset 0 1px 0 #a8824a66;border-radius:3px;font:700 12px "Alegreya SC",serif;letter-spacing:.02em;color:#efe3cc;text-shadow:0 1px 0 #000}
 .hb.alert{border-color:var(--gold);color:var(--gold)}
 #where{font-family:"Alegreya SC",serif;font-size:14px;color:#cdbb9c}
 #spellName{font-size:12px;color:var(--dim);text-align:center;max-width:120px}
@@ -166,6 +171,7 @@ button:disabled{opacity:.4;cursor:default}
 <script src="js/data.js"></script>
 <script src="js/items.js"></script>
 <script src="js/textures.js"></script>
+<script src="js/figures.js"></script>
 <script src="js/world.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/render.js"></script>

@@ -180,7 +180,7 @@ G.killMonster = function (m, opts = {}) {
   m.dead = true; m.hp = 0;
   G.audio.play('die');
   G.bleed(m, 1.6 * m.size);
-  L.corpses.push({ x: m.x, y: m.y, col: m.def.col, size: m.size, shape: m.def.shape, t: 0 });
+  L.corpses.push({ x: m.x, y: m.y, col: m.def.col, size: m.size, shape: m.def.shape, t: 0, type: m.type, sprite: m.sprite, dir: m.dir, born: performance.now() });
   G.gainXp(p, m.xp);
   if (p.fx.healOnKill) { p.life = Math.min(p.maxLife, p.life + p.fx.healOnKill); }
   if (p.fx.explodeOnKill && !opts.noChain) {

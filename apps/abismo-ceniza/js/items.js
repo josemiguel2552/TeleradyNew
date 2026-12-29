@@ -117,6 +117,12 @@ G.sellPrice = it => Math.max(1, Math.round(G.itemPrice(it) / 4));
 G.itemColor = it => it.rarity === 'unique' ? '#e8b64a' : it.rarity === 'magic' ? '#7aa8ff' : '#e9e4d8';
 
 // Descripción en HTML para la ficha del objeto.
+// Clave del icono ilustrado de cada objeto (lo usa la capa gráfica)
+G.iconKey = function (it) {
+  if (it.t === 'w') return it.bow || it.kind === 'bow' ? 'bow' : it.staff || it.kind === 'staff' ? 'staff' : it.kind === 'axe' ? 'axe' : it.kind === 'mace' ? 'mace' : it.two ? 'blade2' : 'blade';
+  return { a: 'armor', h: 'helm', s: 'shield', r: 'ring', m: 'amulet', scroll: 'scroll', tome: 'tome', gold: 'gold' }[it.t] || (it.t === 'potion' ? 'potion_' + it.sub : 'gold');
+};
+
 G.itemHTML = function (it, player) {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const L = [];

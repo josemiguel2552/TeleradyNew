@@ -439,9 +439,10 @@ G.quickCast = function () {
 
 window.addEventListener('DOMContentLoaded', () => {
   const cv = document.getElementById('game');
-  G.render.init(cv);
+  const ready = G.render.init(cv);
   setupInput(cv);
   G.ui.init();
+  if (G.sceneBoot) { G.sceneBoot(); requestAnimationFrame(frame); return; }
   const boot = data => {
     if (data && data.save && data.save.player) { G.ui.hideTitle(); G.startGame(null, data.save); }
     else G.ui.title();

@@ -1,0 +1,65 @@
+{
+ "warrior": {
+  "img": "chars/warrior.png",
+  "fw": 112,
+  "fh": 128,
+  "ax": 56,
+  "ay": 104,
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "attack": 8,
+   "hit": 3,
+   "death": 8
+  },
+  "order": [
+   "idle",
+   "walk",
+   "attack",
+   "hit",
+   "death"
+  ]
+ },
+ "skeleton_a": {
+  "img": "chars/skeleton_a.png",
+  "fw": 112,
+  "fh": 128,
+  "ax": 56,
+  "ay": 104,
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "attack": 8,
+   "hit": 3,
+   "death": 8
+  },
+  "order": [
+   "idle",
+   "walk",
+   "attack",
+   "hit",
+   "death"
+  ]
+ },
+ "skeleton_b": {
+  "img": "chars/skeleton_b.png",
+  "fw": 112,
+  "fh": 128,
+  "ax": 56,
+  "ay": 104,
+  "anims": {
+   "idle": 4,
+   "walk": 8,
+   "attack": 8,
+   "hit": 3,
+   "death": 8
+  },
+  "order": [
+   "idle",
+   "walk",
+   "attack",
+   "hit",
+   "death"
+  ]
+ }
+}

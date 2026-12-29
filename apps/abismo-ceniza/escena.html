@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Abismo de Ceniza · escena de prueba</title>
+<meta name="claude:search" content="Juego de rol de acción en el navegador con vista isométrica: desciendes por 24 niveles de criptas, minas, grutas y una ciudadela enterrada, luchando contra monstruos y jefes y recogiendo armas especiales. Mazmorras oscuras iluminadas solo alrededor del personaje, tres clases, hechizos, tiendas en una aldea y botín aleatorio. Estilo dungeon crawler / ARPG de fantasía oscura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;900&family=Alegreya+Sans:wght@400;700&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0908;--panel:#17130f;--line:#3a2f25;--ink:#e9e4d8;--dim:#9a9184;--ember:#e0703a;--gold:#e8b64a;--blue:#7aa8ff;--life:#a8242c;--mana:#2f52b8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.dim{color:var(--dim)}.gold{color:var(--gold)}.blue{color:var(--blue)}.red{color:#ff6a5a}
+/* Barra inferior */
+#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:14px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;
+ background:radial-gradient(120% 140% at 50% 120%,#2a211b 0,#15110e 55%,#0c0a08 100%);
+ border-top:1px solid #000;box-shadow:inset 0 1px 0 #8a6a3a,inset 0 2px 0 #2a1e12,0 -10px 30px rgba(0,0,0,.85)}
+#hud::before{content:"";position:absolute;left:50%;top:-11px;width:240px;height:12px;transform:translateX(-50%);background:#15110e;border-top:1px solid #8a6a3a;border-radius:50% 50% 0 0/100% 100% 0 0;pointer-events:none}
+#stats-strip{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;color:#d8cdb8;text-shadow:0 1px 0 #000}
+#stats-strip{color:#a8957a;font-size:12px;letter-spacing:.03em;text-transform:uppercase}#stats-strip span b{color:#f3d9a0;margin-left:4px;font-size:14px;text-transform:none}#stats-strip .pts{color:var(--gold)}
+#hud>*{pointer-events:auto}
+.bar{position:relative;height:24px;background:linear-gradient(#050404,#14100d);border:1px solid #000;outline:1px solid #6a5232;outline-offset:1px;border-radius:12px;overflow:hidden;box-shadow:inset 0 3px 8px #000}
+.bar>i{position:absolute;inset:0 auto 0 0;border-radius:12px;transition:width .2s;overflow:hidden}
+.bar>i::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 20% 60%,rgba(255,255,255,.08) 0 2px,transparent 3px 14px);background-size:60px 24px;animation:bub 3s linear infinite}
+.bar::after{content:"";position:absolute;left:6px;right:6px;top:2px;height:7px;border-radius:8px;background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,0));pointer-events:none}
+@keyframes bub{to{background-position:60px -24px}}
+.bar i{position:absolute;inset:0 auto 0 0;display:block;transition:width .12s}
+.bar span{position:relative;display:block;text-align:center;font-size:13px;font-weight:700;line-height:20px;text-shadow:0 1px 2px #000}
+#lifeFill{background:linear-gradient(#e0484a,#9a1418 55%,#4a0608)}#lifeFill.pois{background:linear-gradient(#8acb4a,#3e6a22 55%,#1a3008)}
+#manaFill{background:linear-gradient(#5a8aff,#1c3aa8 55%,#08144a)}
+.side{display:grid;gap:5px}
+.side .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.side.right .row{justify-content:flex-end}
+#xp{height:4px;background:#050404;border:1px solid #2a2016;border-radius:3px;overflow:hidden;grid-column:1/-1}#xpFill{height:100%;background:linear-gradient(90deg,#8a6a2a,#f0c860);box-shadow:0 0 6px #f0c86088;width:0}
+#center{display:flex;gap:8px;align-items:center}
+#belt{display:flex;gap:4px}
+.bslot,.cell,.slot{position:relative;width:44px;height:44px;background:#120e0b;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center;padding:0}
+.bslot{border:1px solid #000;outline:1px solid #6a5232;background:radial-gradient(#1c1510,#070504);box-shadow:inset 0 2px 8px #000}
+.bslot em{position:absolute;right:3px;bottom:1px;font-size:11px;color:var(--dim);font-style:normal}
+.ic{font-size:22px;line-height:1}.ic.bad{opacity:.45;filter:grayscale(1)}
+#spellBtn{--c:#ff7a1a;width:58px;height:58px;border-radius:50%;border:3px solid #1a120a;outline:2px solid #b8925a;background:radial-gradient(circle at 40% 35%,#fff8 0,var(--c) 18%,#120c08 72%);box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent),inset 0 0 12px #000}
+.hb{min-height:36px;padding:4px 12px;background:linear-gradient(#3a2c20,#1c140e);border:1px solid #000;outline:1px solid #6a5232;box-shadow:inset 0 1px 0 #a8824a66;border-radius:3px;font:700 12px "Alegreya SC",serif;letter-spacing:.02em;color:#efe3cc;text-shadow:0 1px 0 #000}
+.hb.alert{border-color:var(--gold);color:var(--gold)}
+#where{font-family:"Alegreya SC",serif;font-size:14px;color:#cdbb9c}
+#spellName{font-size:12px;color:var(--dim);text-align:center;max-width:120px}
+#buffs{font-size:12px;color:var(--gold);min-height:16px}
+/* Objetivo y jefe */
+#target{position:fixed;top:12px;left:50%;transform:translateX(-50%);min-width:220px;max-width:90vw;text-align:center;background:rgba(10,8,6,.85);border:1px solid var(--line);border-radius:4px;padding:4px 12px 6px;pointer-events:none}
+#target b{display:block;font-size:14px}#target.champ b{color:var(--blue)}#target.boss b{color:var(--gold)}
+#target .bar{height:6px;margin-top:3px}#target .bar i{background:#b02a2a}
+#bossbar{position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(520px,86vw);text-align:center;pointer-events:none}
+#bossbar b{font-family:"Alegreya SC",serif;color:var(--gold);text-shadow:0 2px 4px #000}#bossbar .bar{height:10px}#bossbar .bar i{background:linear-gradient(#e0703a,#8a2a12)}
+#log{position:fixed;left:12px;bottom:150px;max-width:min(460px,70vw);display:grid;gap:3px;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
+#log .old{opacity:0;transition:opacity 2s}
+#banner{position:fixed;top:30%;left:0;right:0;text-align:center;font:900 clamp(26px,5vw,46px)/1.1 "Alegreya SC",serif;color:#e9dcc0;text-shadow:0 3px 12px #000,0 0 30px rgba(224,112,58,.4);opacity:0;transition:opacity 1s;pointer-events:none;padding:0 16px}
+#banner.show{opacity:1}
+#topbtns{position:fixed;top:10px;right:10px;display:flex;gap:6px}
+/* Paneles */
+.panel{position:fixed;top:12px;bottom:150px;width:min(400px,calc(100vw - 24px));background:rgba(20,16,12,.97);border:1px solid var(--line);border-radius:6px;padding:14px;overflow:auto;box-shadow:0 10px 40px #000;touch-action:pan-y}
+.panel.l{left:12px}.panel.r{right:12px}
+.panel h2{margin:0 0 10px;font:700 22px/1.1 "Alegreya SC",serif;color:#e7d3ae;display:flex;justify-content:space-between;align-items:center}
+.close{background:none;border:1px solid var(--line);border-radius:4px;width:36px;height:36px;font-size:18px}
+#equip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:10px}
+#equip .slot{width:auto;aspect-ratio:1;height:auto}#equip small{font-size:10px;color:var(--dim)}
+#grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+#grid .cell{width:auto;height:auto;aspect-ratio:1}
+.sel{border-color:var(--gold)!important;background:#2a2016!important}
+#detail{margin-top:10px;padding:10px;background:#100c09;border:1px solid var(--line);border-radius:4px;min-height:80px;font-size:14px}
+.cmp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);opacity:.85}
+.acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.acts button,.ware button,#talkShop,.big{min-height:44px;padding:6px 14px;background:#3a2414;border:1px solid #6a4026;border-radius:4px;color:#f3e2c6}
+.acts .ghost{background:transparent}
+button:disabled{opacity:.4;cursor:default}
+#gold{color:var(--gold);margin:8px 0 0;text-align:right}
+.st{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #241c15}
+.st b{text-align:right}.st button{height:34px;background:#3a2414;border:1px solid #6a4026;border-radius:4px}
+.derived{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:12px 0;font-size:14px}.derived b{text-align:right}
+.spell{display:block;width:100%;text-align:left;background:#120e0b;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:6px}
+.spell.on{border-color:var(--gold)}.spell i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+.spell span{display:block;font-size:13px;color:var(--dim)}
+.ware{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #241c15;font-size:14px}
+#talkp{top:auto;bottom:150px;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 24px))}
+/* Pantallas */
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 35%,rgba(70,30,14,.55),rgba(6,5,4,.97) 70%);overflow:auto;touch-action:pan-y}
+.screen[hidden],[hidden]{display:none!important}
+.card{width:min(860px,100%);text-align:center}
+.card h1{margin:0;font:900 clamp(40px,8vw,76px)/1 "Alegreya SC",serif;color:#efe2c8;text-shadow:0 0 40px rgba(224,112,58,.45),0 4px 0 #2a1a10}
+.card .sub{color:#cdb68f;font-size:17px;margin:10px auto 22px;max-width:640px}
+#classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:18px}
+.cls{display:grid;gap:4px;text-align:left;background:rgba(20,15,11,.9);border:1px solid var(--line);border-radius:6px;padding:14px}
+.cls b{font:700 20px "Alegreya SC",serif;color:#e7d3ae}.cls span{font-size:14px}.cls small{color:var(--dim)}
+.cls.on{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 24px rgba(224,112,58,.25)}
+.card .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.big{font-size:17px;padding:10px 26px}
+.keys{margin-top:18px;color:var(--dim);font-size:13px}
+#help ul{padding-left:18px;margin:6px 0}#help li{margin:3px 0}
+@media(max-width:700px){
+ #hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"l r" "c c"}
+ .side.left{grid-area:l}.side.right{grid-area:r}#center{grid-area:c;justify-content:center}
+ .bslot{width:42px;height:42px}#spellBtn{width:54px;height:54px}
+ .panel{bottom:210px}#talkp{bottom:210px}#log{bottom:auto;top:64px;font-size:13px;max-width:calc(100vw - 24px)}.hb{padding:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+
+<style id="skin">
+/* ===== Piel de interfaz pre-renderizada (escena de prueba) ===== */
+:root{--fell:"IM Fell English SC",Georgia,serif;--fell2:"IM Fell English",Georgia,serif}
+body{font-family:var(--fell2)}
+#hud{height:150px;padding:0;display:block;background:url(assets/ui/panel_mid.png) repeat-x center top/auto 150px;border:0;box-shadow:0 -14px 30px rgba(0,0,0,.9)}
+#hud::before{display:none}
+#hud .side{position:absolute;top:0;bottom:0;width:calc(50% - 150px);display:block}
+#hud .side.left{left:0}#hud .side.right{right:0}
+#hud .row{position:absolute}
+#hud .side.left .row:first-child{left:150px;top:14px;font:15px var(--fell);color:#d8c49a;text-shadow:0 1px 2px #000;gap:10px}
+#hud .side.left .row:last-child{left:150px;bottom:30px;gap:8px}
+#hud .side.right .row{right:150px;bottom:30px}
+#buffs{position:absolute;right:150px;top:12px}
+/* frascos de vida y maná en jaulas de hierro */
+#hud .bar{position:absolute;bottom:4px;width:200px;height:200px;background:url(assets/ui/vial_house.png) center/contain no-repeat;border:0;outline:0;border-radius:0;box-shadow:none;overflow:visible}
+#hud .side.left .bar{left:-30px}#hud .side.right .bar{right:-30px}
+#hud .bar::after{content:"";position:absolute;left:50%;top:50%;width:100px;height:230px;transform:translate(-50%,-50%) scale(.82);background:url(assets/ui/vial_glass.png) center/contain no-repeat,url(assets/ui/vial_cage.png) center/contain no-repeat;pointer-events:none;top:50%}
+#hud .bar>i{left:50%;top:50%;width:100px!important;height:230px;transform:translate(-50%,-50%) scale(.82);border-radius:0;background:url(assets/ui/vial_red.png) center/contain no-repeat!important;clip-path:inset(calc(20% + (100% - var(--pct,100%)) * .6) 0 0 0);transition:clip-path .2s}
+#hud .bar>i::before{display:none}
+#hud .bar>#manaFill{background-image:url(assets/ui/vial_blue.png)!important}
+#hud .bar>#lifeFill.pois{background-image:url(assets/ui/vial_green.png)!important}
+#hud .bar span{position:absolute;left:0;right:0;bottom:-2px;font:13px var(--fell);color:#e8d8b0;line-height:16px}
+/* cinturón y medallón */
+#center{position:absolute;left:50%;transform:translateX(-50%);top:22px;display:flex;gap:16px;align-items:center}
+#belt{display:flex;gap:4px}
+.bslot{width:54px;height:54px;background:url(assets/ui/slot.png) center/100% 100%;border:0;outline:0;box-shadow:none;border-radius:0}
+.bslot .ico{width:44px;height:44px}
+.bslot small,.bslot sub{font:11px var(--fell);color:#c8b48a}
+#spellBtn{width:86px;height:86px;border:0;outline:0;border-radius:50%;background:radial-gradient(circle at 42% 38%,#fff9 0,var(--c) 22%,#0a0604 68%);box-shadow:0 0 22px color-mix(in srgb,var(--c) 45%,transparent),inset 0 0 18px #000;position:relative}
+#spellBtn::after{content:"";position:absolute;inset:-7px;background:url(assets/ui/medal.png) center/contain no-repeat;pointer-events:none}
+#spellName{font:13px var(--fell);color:#c8b48a;margin-top:2px}
+.hb{min-height:40px;padding:0 18px;background:url(assets/ui/button.png) center/100% 100%;border:0;outline:0;box-shadow:none;border-radius:0;font:15px var(--fell);color:#f0dfb8;text-shadow:0 1px 2px #000,0 0 6px #000}
+.hb:hover{filter:brightness(1.25)}
+#xp{position:absolute;left:50%;transform:translateX(-50%);bottom:30px;width:300px;height:5px;background:#050302;border:1px solid #3a2a18}
+#stats-strip{position:absolute;left:0;right:0;bottom:6px;font:12px var(--fell);letter-spacing:.06em;color:#a8916a}
+#stats-strip span b{font:14px var(--fell);color:#f0d8a0}
+/* ventanas con marco de hierro */
+.panel{background:url(assets/ui/frame.png) center/100% 100%;border:0;border-radius:0;padding:34px 32px;box-shadow:0 20px 60px #000;bottom:160px;
+  border-image:url(assets/ui/frame.png) 60 fill / 60px stretch;background:none}
+.panel h2{font:26px var(--fell);color:#e8cf98;text-shadow:0 2px 3px #000;letter-spacing:.04em}
+.panel .close{background:url(assets/ui/slot.png) center/100% 100%;border:0;color:#e8cf98;width:34px;height:34px}
+.cell,.slot{background:url(assets/ui/slot.png) center/100% 100%;border:0;border-radius:0}
+.cell.sel,.slot.sel{filter:drop-shadow(0 0 5px #e8b64a) brightness(1.2)}
+.ico{width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 2px #000)}
+.ico.r-magic{filter:drop-shadow(0 0 4px #5a7aff) drop-shadow(0 2px 2px #000)}.ico.r-unique{filter:drop-shadow(0 0 5px #e8b64a) drop-shadow(0 2px 2px #000)}
+.ico.bad{filter:sepia(1) hue-rotate(-40deg) saturate(3) brightness(.7)}
+#detail{background:rgba(0,0,0,.45);border:1px solid #4a3620;font-family:var(--fell2)}
+#topbtns .hb{min-height:34px;padding:0 14px;font-size:13px}
+#banner{font-family:var(--fell);letter-spacing:.08em}
+#log{font-family:var(--fell2);bottom:170px}
+#target b,#bossbar b{font-family:var(--fell)}
+#target .bar{background:#0a0503;border:1px solid #4a3620}
+@media (max-width:760px){
+  #hud{height:150px;background-size:auto 150px}
+  #stats-strip,#spellName,#hud .side.left .row:first-child,#buffs{display:none}
+  #hud .side{width:50%}
+  #hud .bar{width:130px;height:130px;bottom:10px}#hud .side.left .bar{left:-26px}#hud .side.right .bar{right:-26px}
+  #hud .bar::after,#hud .bar>i{transform:translate(-50%,-50%) scale(.52)}
+  #hud .bar span{bottom:-8px;font-size:11px}
+  #center{top:12px;bottom:auto;gap:6px}.bslot{width:40px;height:40px}.bslot .ico{width:32px;height:32px}
+  #spellBtn{width:54px;height:54px}#spellBtn::after{inset:-5px}
+  #hud .side.left .row:last-child{left:92px;bottom:12px;gap:4px}#hud .side.right .row{right:92px;bottom:12px}
+  .hb{min-height:34px;padding:0 9px;font-size:12px}
+  #xp{width:120px;bottom:6px}
+  #log{bottom:160px}
+}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Mazmorra"></canvas>
+
+<div id="target" hidden><b></b><div class="bar"><i></i></div></div>
+<div id="bossbar" hidden><b></b><div class="bar"><i></i></div></div>
+<div id="banner"></div>
+<div id="log" aria-live="polite"></div>
+<div id="topbtns"><button class="hb" id="mapBtn">Mapa</button><button class="hb" id="muteBtn">Sonido</button><button class="hb" id="helpBtn">Ayuda</button></div>
+
+<div id="hud">
+  <div class="side left">
+    <div class="row"><span id="lvl">Nivel 1</span><span id="where" class="dim"></span></div>
+    <div class="bar"><i id="lifeFill"></i><span id="lifeTxt"></span></div>
+    <div class="row"><button class="hb" data-open="charp" id="charBtn">Personaje</button><button class="hb" data-open="invp">Inventario</button></div>
+  </div>
+  <div id="center">
+    <div id="belt"></div>
+    <div><button id="spellBtn" aria-label="Lanzar hechizo"></button><div id="spellName"></div></div>
+  </div>
+  <div class="side right">
+    <div id="buffs"></div>
+    <div class="bar"><i id="manaFill"></i><span id="manaTxt"></span></div>
+    <div class="row"><button class="hb" data-open="spellp">Hechizos</button></div>
+  </div>
+  <div id="xp" style="grid-column:1/-1"><div id="xpFill"></div></div>
+  <div id="stats-strip"></div>
+</div>
+
+<section class="panel r" id="invp" hidden>
+  <h2>Inventario <button class="close" aria-label="Cerrar">✕</button></h2>
+  <div id="equip"></div><div id="grid"></div><div id="gold"></div><div id="detail"></div>
+</section>
+<section class="panel l" id="charp" hidden><h2>Personaje <button class="close" aria-label="Cerrar">✕</button></h2><div id="stats"></div></section>
+<section class="panel l" id="spellp" hidden><h2>Hechizos <button class="close" aria-label="Cerrar">✕</button></h2><div id="spellList"></div></section>
+<section class="panel l" id="shopp" hidden><h2><span id="shopTitle">Tienda</span> <button class="close" aria-label="Cerrar">✕</button></h2>
+  <p class="dim">Para vender, elige un objeto de tu inventario y pulsa Vender.</p><div id="shopList"></div></section>
+<section class="panel" id="talkp" hidden><h2><span id="talkName"></span> <button class="close" aria-label="Cerrar">✕</button></h2>
+  <div id="talkText"></div><button id="talkShop">Ver mercancía</button></section>
+<section class="panel l" id="help" hidden><h2>Cómo se juega <button class="close" aria-label="Cerrar">✕</button></h2>
+  <ul>
+    <li><b>Clic / toque</b>: andar, atacar, recoger, hablar. Mantén pulsado para seguir atacando.</li>
+    <li><b>Clic derecho, Q o espacio</b>: lanzar el hechizo elegido. En el móvil, el botón redondo.</li>
+    <li><b>Mayús + clic</b>: atacar sin moverte.</li>
+    <li><b>1–4</b>: pociones del cinturón. <b>I</b> inventario, <b>C</b> personaje, <b>S</b> hechizos, <b>Tab</b> mapa, <b>Alt</b> nombres de objetos, <b>F1–F8</b> cambiar hechizo.</li>
+    <li>Baja por las escaleras. Cada 6 niveles hay un jefe; al vencerlo se abre el camino y se activa una piedra de paso en la aldea.</li>
+    <li>Los nombres <span class="blue">azules</span> son objetos mágicos y los <span class="gold">dorados</span>, armas y objetos especiales con poderes únicos.</li>
+    <li>Pergamino de retorno: te lleva a la aldea y deja un portal para volver.</li>
+    <li>La partida se guarda sola en este navegador.</li>
+  </ul></section>
+
+<div class="screen" id="title" hidden><div class="card">
+  <h1>Abismo de Ceniza</h1>
+  <p class="sub">Bajo la aldea de Valdera algo ha despertado. Veinticuatro niveles de criptas, minas, grutas y una ciudadela enterrada te separan del Rey de Ceniza.</p>
+  <div id="classes"></div>
+  <div class="btns"><button class="big" id="newGame">Nueva partida</button><button class="big" id="continueGame" hidden>Continuar</button></div>
+  <p class="keys">Clic para moverte y atacar · Clic derecho para hechizos · 1–4 pociones · I inventario · C personaje</p>
+</div></div>
+<div class="screen" id="death" hidden><div class="card"><h1>Has caído</h1><p class="sub">La ceniza te cubre. Despertarás en la aldea con algo menos de oro.</p><button class="big" id="respawn">Volver a la aldea</button></div></div>
+<div class="screen" id="victory" hidden><div class="card"><h1>Valdera es libre</h1><p class="sub">El Rey de Ceniza se ha deshecho en polvo frío. Puedes seguir explorando el abismo con tu personaje.</p><button class="big" id="victoryOk">Volver a la aldea</button></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/items.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/figures.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="assets/manifest.js"></script>
+<script src="js/render2.js"></script>
+<script src="js/main.js"></script>
+<script src="js/scene.js"></script>
+</body>
+</html>

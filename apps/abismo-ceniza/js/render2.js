@@ -1,0 +1,343 @@
+// Motor gráfico por imágenes pre-renderizadas. Misma interfaz que G.render:
+// init(canvas), draw(game, hover), screenToWorld, worldToScreen, W, H.
+// No modifica reglas de juego: solo lee el estado y lo dibuja.
+'use strict';
+G.render2 = (() => {
+  const TW = 128, TH = 64, HW = 64, HH = 32;
+  let cv, ctx, W = 0, H = 0, DPR = 1, Z = 1, camX = 0, camY = 0;
+  let tmp, tx, lmc, lmx;
+  const A = { img: {}, env: null, chars: null, ready: false };
+  const anim = new WeakMap();   // estado visual por entidad (dirección, fase de paso)
+
+  // ---------- carga de recursos ----------
+  function loadImg(src) {
+    if (A.img[src]) return A.img[src];
+    const im = new Image(); im.src = 'assets/' + src; A.img[src] = im; return im;
+  }
+  function load() {
+    const M = G.ASSETS; A.env = M.env; A.chars = M.chars;
+    const list = [...M.env.floors, ...Object.values(M.env.walls), ...Object.values(M.env.low || {})];
+    for (const k in M.env.props) { const p = M.env.props[k]; if (p.img) list.push(p.img); if (p.frames) list.push(...p.frames); }
+    for (const k in M.chars) list.push(M.chars[k].img);
+    for (const k in (M.decals || {})) list.push(M.decals[k].img);
+    return Promise.all(list.map(s => new Promise(r => { const im = loadImg(s); if (im.complete) r(); else { im.onload = r; im.onerror = r; } })))
+      .then(() => { A.ready = true; });
+  }
+
+  function init(canvas) {
+    cv = canvas; ctx = cv.getContext('2d');
+    tmp = document.createElement('canvas'); tx = tmp.getContext('2d');
+    lmc = document.createElement('canvas'); lmx = lmc.getContext('2d');
+    const resize = () => {
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      Z = W < 700 ? 0.66 : Math.max(0.5, Math.min(1.25, Math.min(W / 1180, H / 640)));
+    };
+    resize(); window.addEventListener('resize', resize);
+    return load();
+  }
+
+  const iso = (x, y) => [(x - y) * HW, (x + y) * HH];
+  const VW = () => W / Z, VH = () => H / Z;
+  function screenToWorld(sx, sy) {
+    const ix = (sx - W / 2) / Z + camX, iy = (sy - H / 2) / Z + camY;
+    return [(ix / HW + iy / HH) / 2, (iy / HH - ix / HW) / 2];
+  }
+  function w2v(x, y) { const [ix, iy] = iso(x, y); return [ix - camX + VW() / 2, iy - camY + VH() / 2]; }
+  function worldToScreen(x, y) { const [vx, vy] = w2v(x, y); return [vx * Z, vy * Z]; }
+
+  // ---------- iluminación ----------
+  // Luz por casilla con oclusión de muros; 0 = negro absoluto.
+  let LT = null, LW = 0, LX0 = 0, LY0 = 0, VIS = null;
+  function computeLight(L, p, t, x0, y0, x1, y1) {
+    LW = x1 - x0 + 1; const LH = y1 - y0 + 1; LX0 = x0; LY0 = y0;
+    if (!LT || LT.length < LW * LH) { LT = new Float32Array(LW * LH); VIS = new Uint8Array(LW * LH); }
+    LT.fill(0); VIS.fill(0);
+    const px = p.x, py = p.y, pcx = px | 0, pcy = py | 0;
+    const src = [{ x: px, y: py, r: Math.min(4.6, 2.9 + (p.light || 7) * 0.18), i: 0.92 }];
+    for (const pr of L.props) if (pr.light) {
+      const k = 1 + Math.sin(t * 9 + pr.x * 3) * 0.04 + Math.sin(t * 23 + pr.y) * 0.03;
+      src.push({ x: pr.lx != null ? pr.lx : pr.x + 0.5, y: pr.ly != null ? pr.ly : pr.y + 0.5, r: 4.2 * k, i: 1.0, cx: pr.lcx != null ? pr.lcx : pr.x, cy: pr.lcy != null ? pr.lcy : pr.y });
+    }
+    for (const pr of L.projectiles) src.push({ x: pr.x, y: pr.y, r: 2.6, i: 0.9 });
+    for (const e of L.effects) if (e.type === 'explosion' || e.type === 'nova') src.push({ x: e.x, y: e.y, r: 1.5 + (e.r || 1), i: Math.min(1, e.life * 3) });
+    const wall = (x, y) => L.get(x, y) === G.TILE.WALL;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!L.in(x, y)) continue;
+      const i = (y - y0) * LW + (x - x0);
+      const isW = wall(x, y);
+      // visibilidad desde el jugador (las caras de muro se ven si una vecina lo es)
+      let vis = false;
+      if (!isW) vis = G.los(L, pcx, pcy, x, y);
+      else for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!wall(nx, ny) && L.in(nx, ny) && G.los(L, pcx, pcy, nx, ny)) { vis = true; break; } }
+      if (!vis) continue;
+      VIS[i] = 1;
+      let l = 0;
+      for (const s of src) {
+        const d = Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y); if (d >= s.r) continue;
+        const sx = s.cx != null ? s.cx : s.x | 0, sy = s.cy != null ? s.cy : s.y | 0;
+        let ok;
+        if (!isW) ok = G.los(L, sx, sy, x, y);
+        else { ok = false; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy; if (!wall(nx, ny) && G.los(L, sx, sy, nx, ny)) { ok = true; break; } } }
+        if (!ok) continue;
+        const f = 1 - d / s.r, v = s.i * f * f * (3 - 2 * f);
+        if (v > l) l = Math.min(1, l + v * (1 - l) * 0.35 + (v - l) * 0.65);
+      }
+      LT[i] = l;
+    }
+  }
+  function lightAt(x, y) {
+    const cx = x - 0.5, cy = y - 0.5, x0 = Math.floor(cx), y0 = Math.floor(cy), fx = cx - x0, fy = cy - y0;
+    const g = (a, b) => { const i = (b - LY0) * LW + (a - LX0); return a < LX0 || b < LY0 || a - LX0 >= LW || i >= LT.length ? 0 : LT[i]; };
+    return (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy;
+  }
+  const cellL = (x, y) => { const i = (y - LY0) * LW + (x - LX0); return x < LX0 || y < LY0 || x - LX0 >= LW || i < 0 || i >= LT.length ? 0 : LT[i]; };
+  const cellV = (x, y) => { const i = (y - LY0) * LW + (x - LX0); return x < LX0 || y < LY0 || x - LX0 >= LW || i < 0 || i >= VIS.length ? 0 : VIS[i]; };
+  const shade = l => Math.min(1, Math.pow(1 - Math.min(1, l), 1.25) * 1.04);   // oscuridad aplicada
+
+  // Dibuja una imagen oscurecida (darkL a la izquierda, darkR a la derecha) y con opacidad alpha.
+  function drawLit(img, sx, sy, sw, sh, dx, dy, dL, dR, alpha = 1) {
+    if (dL >= 0.995 && dR >= 0.995) return;
+    if (dL < 0.01 && dR < 0.01 && alpha >= 1) { ctx.drawImage(img, sx, sy, sw, sh, dx, dy, sw, sh); return; }
+    const w = Math.ceil(sw), h = Math.ceil(sh);
+    if (tmp.width < w || tmp.height < h) { tmp.width = Math.max(tmp.width, w); tmp.height = Math.max(tmp.height, h); }
+    tx.globalCompositeOperation = 'copy'; tx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    tx.globalCompositeOperation = 'source-atop';
+    if (Math.abs(dL - dR) < 0.02) tx.fillStyle = `rgba(4,3,2,${dL})`;
+    else { const g = tx.createLinearGradient(sw * 0.2, 0, sw * 0.8, 0); g.addColorStop(0, `rgba(4,3,2,${dL})`); g.addColorStop(1, `rgba(4,3,2,${dR})`); tx.fillStyle = g; }
+    tx.fillRect(0, 0, sw, sh);
+    ctx.globalAlpha = alpha; ctx.drawImage(tmp, 0, 0, sw, sh, dx, dy, sw, sh); ctx.globalAlpha = 1;
+  }
+
+  // ---------- personajes ----------
+  const DIRS = 8;
+  function dirOf(dx, dy) {  // vector de juego -> índice de dirección del sprite
+    const th = Math.atan2(-dx, -dy);
+    return ((Math.round(th / (Math.PI / 4)) % DIRS) + DIRS) % DIRS;
+  }
+  function spriteFor(e, isPlayer) {
+    if (isPlayer) return 'warrior';
+    if (e.sprite) return e.sprite;
+    return e.def && e.def.shape === 'skel' ? 'skeleton_a' : null;
+  }
+  function animState(e) {
+    let s = anim.get(e); if (!s) { s = { lx: e.x, ly: e.y, dir: 3, ph: 0 }; anim.set(e, s); }
+    const dx = e.x - s.lx, dy = e.y - s.ly, d = Math.hypot(dx, dy);
+    if (d > 0.002) { s.dir = dirOf(dx, dy); s.ph = (s.ph + d / 0.75) % 1; s.mv = 1; } else s.mv = Math.max(0, (s.mv || 0) - 0.2);
+    s.lx = e.x; s.ly = e.y; return s;
+  }
+  function drawChar(key, dir, animName, f, sx, sy, light, alpha = 1, sc = 1) {
+    const C = A.chars[key]; if (!C) return false;
+    const img = A.img[C.img]; let col = 0;
+    for (const a of C.order) { if (a === animName) break; col += C.anims[a]; }
+    const n = C.anims[animName]; col += Math.max(0, Math.min(n - 1, f));
+    const dk = shade(light);
+    if (sc === 1) drawLit(img, col * C.fw, dir * C.fh, C.fw, C.fh, Math.round(sx - C.ax), Math.round(sy - C.ay), dk, dk, alpha);
+    else { ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc); drawLit(img, col * C.fw, dir * C.fh, C.fw, C.fh, -C.ax, -C.ay, dk, dk, alpha); ctx.restore(); }
+    return true;
+  }
+
+  // ---------- dibujo principal ----------
+  function draw(g, hover) {
+    if (!A.ready) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); return; }
+    const L = g.L, p = g.player, t = performance.now() / 1000, now = performance.now();
+    const [pix, piy] = iso(p.x, p.y); camX = pix; camY = piy - 40;
+    ctx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0); ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW(), VH());
+    const R = Math.ceil(Math.max(VW(), VH()) / HH / 2) + 3;
+    const cx = p.x | 0, cy = p.y | 0, x0 = cx - R, x1 = cx + R, y0 = cy - R, y1 = cy + R;
+    computeLight(L, p, t, x0, y0, x1, y1);
+    const T = G.TILE, wall = (x, y) => L.get(x, y) === T.WALL;
+    const onScreen = (sx, sy, m = 140) => sx > -m && sx < VW() + m && sy > -m && sy < VH() + 260;
+
+    // 1) suelo (también bajo los muros con cara visible)
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!L.in(x, y) || !cellV(x, y)) continue;
+      const [sx, sy] = w2v(x + 0.5, y + 0.5); if (!onScreen(sx, sy)) continue;
+      const N = A.env.floorN, fl = A.env.floors, img = A.img[fl[(((y % N) + N) % N) * N + (((x % N) + N) % N)]];
+      ctx.drawImage(img, Math.round(sx - 66), Math.round(sy - 34));
+    }
+    // decales de suelo: sangre, restos
+    for (const d of L.decals || []) {
+      if (!cellV(d.x | 0, d.y | 0)) continue;
+      const im = G.ASSETS.decals && A.img[G.ASSETS.decals['blood' + (d.v % 3)].img];
+      const [sx, sy] = w2v(d.x, d.y);
+      if (im) { const s = 0.6 + d.s * 0.35; ctx.drawImage(im, sx - im.width * s / 2, sy - im.height * s / 2, im.width * s, im.height * s); }
+    }
+    // cadáveres con animación de muerte
+    const corpseDraw = [];
+    for (const c of L.corpses) {
+      if (!cellV(c.x | 0, c.y | 0)) continue;
+      const key = c.sprite || (c.shape === 'skel' ? 'skeleton_a' : null); if (!key) continue;
+      const n = A.chars[key].anims.death, f = Math.min(n - 1, Math.floor((now - (c.born || 0)) / 90));
+      corpseDraw.push({ c, key, f, n });
+    }
+    // oscuridad del suelo: mapa de luz suavizado
+    groundDarkness(L, x0, y0, x1, y1);
+    for (const { c, key, f } of corpseDraw) { const [sx, sy] = w2v(c.x, c.y); drawChar(key, c.dir || 0, 'death', f, sx, sy, lightAt(c.x, c.y)); }
+
+    // 2) objetos erguidos ordenados por profundidad
+    const items = [];
+    const add = (depth, fn) => items.push([depth, fn]);
+    const pd = p.x + p.y;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!L.in(x, y) || !wall(x, y) || !cellV(x, y)) continue;
+      // sólo se une a muros con cara visible: los macizos interiores no forman almenas
+      const wf = (a, b) => wall(a, b) && L.isWallFace(a, b);
+      const mask = (wf(x, y - 1) ? 1 : 0) | (wf(x + 1, y) ? 2 : 0) | (wf(x, y + 1) ? 4 : 0) | (wf(x - 1, y) ? 8 : 0);
+      add(x + y + 0.98, () => {
+        const [sx, sy] = w2v(x + 0.5, y + 0.5); if (!onScreen(sx, sy)) return;
+        // muro del lado de la cámara (sus caras visibles no dan a suelo visible): versión baja
+        const outS = wall(x, y + 1) || !cellV(x, y + 1), outE = wall(x + 1, y) || !cellV(x + 1, y);
+        const inN = !wall(x, y - 1) && cellV(x, y - 1), inW = !wall(x - 1, y) && cellV(x - 1, y);
+        const low = outS && outE && (inN || inW || (!wall(x - 1, y - 1) && cellV(x - 1, y - 1)));
+        const img = A.img[(low ? A.env.low : A.env.walls)[mask]];
+        const lL = !wall(x, y + 1) ? cellL(x, y + 1) : cellL(x - 1, y + 1) * 0.6;
+        const lR = !wall(x + 1, y) ? cellL(x + 1, y) : cellL(x + 1, y - 1) * 0.6;
+        // muro entre la cámara y el jugador: se vuelve translúcido
+        const [px2, py2] = w2v(p.x, p.y);
+        const front = x + y > pd + 0.3 && Math.abs(sx - px2) < 92 && py2 < sy && py2 > sy - 170;
+        drawLit(img, 0, 0, img.width, img.height, Math.round(sx - 68), Math.round(sy - 166), low ? shade(cellL(x - 1, y - 1) * 0.7) : shade(lL), low ? shade(cellL(x - 1, y - 1) * 0.7) : shade(lR), front && !low ? 0.32 : 1);
+      });
+    }
+    for (const pr of L.props) {
+      if (pr.x < x0 || pr.x > x1 || pr.y < y0 || pr.y > y1) continue;
+      const P = A.env.props[pr.sprite]; if (!P) continue;
+      if (!cellV(pr.x, pr.y) && !pr.onWall) continue;
+      add(pr.x + pr.y + (pr.onWall ? 0.99 : 0.5), () => {
+        const [sx, sy] = w2v(pr.x + 0.5, pr.y + 0.5); if (!onScreen(sx, sy)) return;
+        const img = A.img[P.img];
+        const l = pr.onWall ? 0.9 : lightAt(pr.x + 0.5, pr.y + 0.5);
+        if (pr.sprite.startsWith('arch')) {
+          const lL = cellL(pr.x, pr.y + 1) || cellL(pr.x, pr.y), lR = cellL(pr.x + 1, pr.y) || cellL(pr.x, pr.y);
+          drawLit(img, 0, 0, img.width, img.height, Math.round(sx - P.ax), Math.round(sy - P.ay), shade(Math.max(lL, cellL(pr.x, pr.y))), shade(Math.max(lR, cellL(pr.x, pr.y))));
+        } else if (pr.onWall) {
+          const k = 1.5; ctx.save(); ctx.translate(sx, sy); ctx.scale(k, k);
+          drawLit(img, 0, 0, img.width, img.height, -P.ax, -P.ay, shade(l), shade(l)); ctx.restore();
+          if (pr.light) flame(sx + (P.flame[0] - P.ax) * k, sy + (P.flame[1] - P.ay) * k, t + pr.x);
+        } else drawLit(img, 0, 0, img.width, img.height, Math.round(sx - P.ax), Math.round(sy - P.ay), shade(l), shade(l));
+      });
+    }
+    // objetos en el suelo
+    for (const fi of L.items) {
+      if (!cellV(fi.x | 0, fi.y | 0)) continue;
+      add(fi.x + fi.y - 0.3, () => drawFloorItem(fi, hover.item === fi, lightAt(fi.x, fi.y)));
+    }
+    // monstruos
+    for (const m of L.monsters) {
+      if (!cellV(m.x | 0, m.y | 0)) continue;
+      add(m.x + m.y, () => {
+        const s = animState(m), key = spriteFor(m); if (!key) return;
+        m.dir = s.dir;
+        const [sx, sy] = w2v(m.x, m.y), l = lightAt(m.x, m.y);
+        let an = 'idle', f = Math.floor(t * 4 + (m.anim || 0)) % 4;
+        if (m.atk > 0) { an = 'attack'; m.dir = s.dir = dirOf(p.x - m.x, p.y - m.y); f = Math.floor((1 - m.atk / 0.3) * 8); }
+        else if (m.flash > 0) { an = 'hit'; f = Math.floor((1 - m.flash / 0.15) * 3); }
+        else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * 8); }
+        if (hover.monster === m) { ctx.save(); ctx.globalAlpha = 0.5; ellipse(sx, sy, 26, 11, 'rgba(160,20,10,.9)'); ctx.restore(); }
+        drawChar(key, s.dir, an, f, sx, sy, Math.max(l, 0.04));
+      });
+    }
+    // jugador
+    add(p.x + p.y, () => {
+      const s = animState(p), [sx, sy] = w2v(p.x, p.y), l = lightAt(p.x, p.y);
+      if (p.target && p.target.m && p.swing > 0) s.dir = dirOf(p.target.m.x - p.x, p.target.m.y - p.y);
+      let an = 'idle', f = Math.floor(t * 3) % 4;
+      if (p.dead) { an = 'death'; f = 7; }
+      else if (p.swing > 0) { an = 'attack'; f = Math.floor((1 - p.swing / 0.3) * 8); }
+      else if (p.hurtFlash > 0.3) { an = 'hit'; f = 1; }
+      else if (s.mv > 0.5) { an = 'walk'; f = Math.floor(s.ph * 8); }
+      drawChar('warrior', s.dir, an, f, sx, sy, Math.max(l, 0.55));
+    });
+    for (const pr of L.projectiles) add(pr.x + pr.y, () => { const [sx, sy] = w2v(pr.x, pr.y); glow(sx, sy - 40, 22, pr.kind === 'fire' ? '255,140,40' : '150,190,255', 0.9); });
+    items.sort((a, b) => a[0] - b[0]); for (const [, fn] of items) fn();
+
+    // 3) efectos de luz aditivos (pequeños y localizados)
+    for (const e of L.effects) {
+      const [sx, sy] = w2v(e.x, e.y);
+      if (e.type === 'text') { ctx.font = 'bold 15px "IM Fell English SC",serif'; ctx.textAlign = 'center'; ctx.fillStyle = e.color || '#e8d8b0'; ctx.globalAlpha = Math.min(1, e.life * 2); ctx.fillText(e.text, sx, sy - 90 - (1 - e.life) * 30); ctx.globalAlpha = 1; }
+      else if (e.type === 'nova' || e.type === 'explosion') { const r = (e.r || 1) * 64 * (1.2 - e.life); glow(sx, sy, r, e.type === 'nova' ? '200,170,120' : '255,120,40', e.life * 1.2); }
+    }
+    // 4) acabado: viñeta, tinte cálido, grano
+    finish();
+    if (p.hurtFlash > 0) { ctx.fillStyle = `rgba(120,0,0,${p.hurtFlash * 0.6})`; ctx.fillRect(0, 0, VW(), VH()); }
+    if (G.input && G.input.showMap) automap(L, p);
+  }
+
+  function ellipse(x, y, rx, ry, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+  function glow(x, y, r, rgb, a) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb},${0.55 * a})`); g.addColorStop(0.4, `rgba(${rgb},${0.18 * a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore();
+  }
+  function flame(x, y, t) {
+    const F = A.env.props.flame, i = Math.floor(t * 12) % F.frames.length, im = A.img[F.frames[i]];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.drawImage(im, x - F.ax * 0.8, y - F.ay * 0.8 + 6, F.w * 0.8, F.h * 0.8);
+    ctx.restore();
+    glow(x, y - 10, 34 + Math.sin(t * 13) * 3, '255,130,40', 0.5);
+  }
+  function drawFloorItem(fi, hov, l) {
+    const [sx, sy] = w2v(fi.x, fi.y), it = fi.item;
+    const ic = G.ASSETS.icons && G.ASSETS.icons[G.iconKey ? G.iconKey(it) : ''];
+    if (ic) { const im = A.img[ic]; drawLit(im, 0, 0, im.width, im.height, sx - im.width / 2, sy - im.height + 8, shade(Math.max(l, 0.3)), shade(Math.max(l, 0.3))); }
+    else ellipse(sx, sy - 3, 6, 3, '#c8a050');
+    if (hov || (G.input && G.input.altHeld) || it.rarity === 'unique') {
+      const name = it.name || ''; ctx.font = '13px "IM Fell English SC",serif'; ctx.textAlign = 'center';
+      const w = ctx.measureText(name).width + 10; ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(sx - w / 2, sy - 44, w, 17);
+      ctx.fillStyle = G.itemColor ? G.itemColor(it) : '#ddd'; ctx.fillText(name, sx, sy - 31);
+    }
+  }
+
+  // Oscuridad del suelo: casillas en un lienzo pequeño, escaladas con suavizado.
+  function groundDarkness(L, x0, y0, x1, y1) {
+    const s = 1 / 8, w = Math.ceil(VW() * s) + 2, h = Math.ceil(VH() * s) + 2;
+    if (lmc.width !== w || lmc.height !== h) { lmc.width = w; lmc.height = h; }
+    lmx.setTransform(1, 0, 0, 1, 0, 0); lmx.globalCompositeOperation = 'copy'; lmx.fillStyle = 'rgba(0,0,0,1)'; lmx.fillRect(0, 0, w, h);
+    lmx.globalCompositeOperation = 'source-over';
+    lmx.setTransform(s, 0, 0, s, 0, 0);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!cellV(x, y)) continue;
+      const [sx, sy] = w2v(x + 0.5, y + 0.5);
+      lmx.globalCompositeOperation = 'destination-out';
+      lmx.fillStyle = `rgba(0,0,0,${1 - shade(cellL(x, y))})`;
+      lmx.beginPath(); lmx.moveTo(sx, sy - HH - 1); lmx.lineTo(sx + HW + 2, sy); lmx.lineTo(sx, sy + HH + 1); lmx.lineTo(sx - HW - 2, sy); lmx.closePath(); lmx.fill();
+    }
+    lmx.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.filter = 'blur(6px)';
+    ctx.drawImage(lmc, 0, 0, w, h, 0, 0, w / s, h / s);
+    ctx.filter = 'none'; ctx.restore();
+  }
+
+  let grain = null;
+  function finish() {
+    const vw = VW(), vh = VH();
+    const vg = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.7);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(255,236,214)'; ctx.fillRect(0, 0, vw, vh); ctx.restore();
+    if (!grain) {
+      grain = document.createElement('canvas'); grain.width = grain.height = 128;
+      const gx = grain.getContext('2d'), im = gx.createImageData(128, 128);
+      for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 18; }
+      gx.putImageData(im, 0, 0); grain.pat = ctx.createPattern(grain, 'repeat');
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.translate(-(Math.random() * 128 | 0), -(Math.random() * 128 | 0));
+    ctx.fillStyle = grain.pat; ctx.fillRect(0, 0, vw + 128, vh + 128); ctx.restore();
+  }
+
+  function automap(L, p) {
+    ctx.save(); ctx.globalAlpha = 0.8;
+    const s = 6, vw = VW(), vh = VH(), ox = vw / 2 - (p.x - p.y) * s, oy = vh / 2 - (p.x + p.y) * s / 2;
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      if (!L.explored[L.idx(x, y)] || L.get(x, y) !== G.TILE.WALL || !L.isWallFace(x, y)) continue;
+      ctx.fillStyle = '#a88a5a'; ctx.fillRect(ox + (x - y) * s - 2, oy + (x + y) * s / 2 - 1, 4, 2);
+    }
+    ctx.fillStyle = '#e8d8b0'; ctx.beginPath(); ctx.arc(vw / 2, vh / 2, 3, 0, 7); ctx.fill(); ctx.restore();
+  }
+
+  return { init, draw, screenToWorld, worldToScreen, get W() { return W; }, get H() { return H; }, get ready() { return A.ready; } };
+})();

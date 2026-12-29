@@ -96,6 +96,11 @@ G.ui = (() => {
   const SLOTS = [['h', 'Casco'], ['m', 'Amuleto'], ['w', 'Arma'], ['a', 'Armadura'], ['s', 'Escudo'], ['r1', 'Anillo'], ['r2', 'Anillo']];
   function itemIcon(it) {
     if (!it) return '';
+    const AI = G.ASSETS && G.ASSETS.icons;
+    if (AI) {
+      const k = G.iconKey(it), bad = G.TYPE_NAMES[it.t] && !G.meetsReq(P(), it);
+      if (AI[k]) return `<img class="ico ${bad ? 'bad' : ''} r-${it.rarity}" src="assets/${AI[k]}" alt="" draggable="false">`;
+    }
     const c = G.itemColor(it), bad = G.TYPE_NAMES[it.t] && !G.meetsReq(P(), it);
     const sym = { w: it.bow ? '➶' : it.staff ? '⚚' : '⚔', a: '⛨', h: '⛑', s: '⛊', r: '◯', m: '♁', potion: '⚱', scroll: '✉', tome: '❖' }[it.t] || '?';
     const pc = it.t === 'potion' ? (it.sub === 'life' ? '#d8404a' : it.sub === 'mana' ? '#5a7aff' : '#e8c060') : c;
@@ -267,6 +272,8 @@ G.ui = (() => {
     const p = P(), g = G.game;
     $('lifeFill').style.width = (100 * p.life / p.maxLife) + '%';
     $('manaFill').style.width = (100 * p.mana / p.maxMana) + '%';
+    $('lifeFill').style.setProperty('--pct', (100 * p.life / p.maxLife) + '%');
+    $('manaFill').style.setProperty('--pct', (100 * p.mana / p.maxMana) + '%');
     $('lifeTxt').textContent = `${Math.max(0, Math.round(p.life))} / ${p.maxLife}`;
     $('manaTxt').textContent = `${Math.round(p.mana)} / ${p.maxMana}`;
     $('lifeFill').classList.toggle('pois', !!p.poison);

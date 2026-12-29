@@ -1,0 +1,32 @@
+{
+ "icons": {
+  "blade": "ui/icon_blade.png",
+  "blade2": "ui/icon_blade2.png",
+  "axe": "ui/icon_axe.png",
+  "mace": "ui/icon_mace.png",
+  "bow": "ui/icon_bow.png",
+  "staff": "ui/icon_staff.png",
+  "armor": "ui/icon_armor.png",
+  "helm": "ui/icon_helm.png",
+  "shield": "ui/icon_shield.png",
+  "ring": "ui/icon_ring.png",
+  "amulet": "ui/icon_amulet.png",
+  "potion_life": "ui/icon_potion_life.png",
+  "potion_mana": "ui/icon_potion_mana.png",
+  "potion_full": "ui/icon_potion_full.png",
+  "scroll": "ui/icon_scroll.png",
+  "tome": "ui/icon_tome.png",
+  "gold": "ui/icon_gold.png"
+ },
+ "panel_mid": "ui/panel_mid.png",
+ "vial_glass": "ui/vial_glass.png",
+ "vial_cage": "ui/vial_cage.png",
+ "vial_red": "ui/vial_red.png",
+ "vial_blue": "ui/vial_blue.png",
+ "vial_green": "ui/vial_green.png",
+ "vial_house": "ui/vial_house.png",
+ "medal": "ui/medal.png",
+ "slot": "ui/slot.png",
+ "button": "ui/button.png",
+ "frame": "ui/frame.png"
+}

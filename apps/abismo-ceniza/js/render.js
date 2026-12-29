@@ -1,7 +1,7 @@
 // Dibujo isométrico procedural: baldosas, muros, criaturas, efectos y mapa.
 'use strict';
 G.render = (() => {
-  let cv, ctx, W = 0, H = 0, DPR = 1, camX = 0, camY = 0;
+  let cv, ctx, W = 0, H = 0, VW = 0, VH = 0, Z = 1.35, DPR = 1, camX = 0, camY = 0, lm = null, lx = null, grain = null;
   const HW = 32, HH = 16; // medio ancho / medio alto de baldosa
 
   function init(canvas) {
@@ -10,16 +10,18 @@ G.render = (() => {
       DPR = Math.min(2, window.devicePixelRatio || 1);
       W = cv.clientWidth; H = cv.clientHeight;
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      Z = Math.min(W, H) < 560 ? 1.15 : 1.4; VW = W / Z; VH = H / Z;
     };
     resize(); window.addEventListener('resize', resize);
   }
   const iso = (x, y) => [(x - y) * HW, (x + y) * HH];
   // Pantalla -> mundo
   function screenToWorld(sx, sy) {
-    const ix = sx - W / 2 + camX, iy = sy - H / 2 + camY;
+    const ix = (sx - W / 2) / Z + camX, iy = (sy - H / 2) / Z + camY;
     return [(ix / HW + iy / HH) / 2, (iy / HH - ix / HW) / 2];
   }
-  function worldToScreen(x, y) { const [ix, iy] = iso(x, y); return [ix - camX + W / 2, iy - camY + H / 2]; }
+  function worldToScreen(x, y) { const [ix, iy] = iso(x, y); return [ix - camX + VW / 2, iy - camY + VH / 2]; }
+  function toScreen(x, y) { const [vx, vy] = worldToScreen(x, y); return [vx * Z, vy * Z]; }
 
   const rgb = (c, k, add = [0, 0, 0]) => `rgb(${Math.min(255, c[0] * k + add[0]) | 0},${Math.min(255, c[1] * k + add[1]) | 0},${Math.min(255, c[2] * k + add[2]) | 0})`;
 
@@ -54,8 +56,6 @@ G.render = (() => {
       }
     }
     shadeDiamond(sx, sy, b);
-    // tinte cálido de la luz
-    if (b > 0.3) { ctx.fillStyle = `rgba(255,140,50,${0.05 * b})`; diamond(sx, sy); ctx.fill(); }
   }
 
   function drawWall(L, x, y, sx, sy, b, zone, low) {
@@ -87,51 +87,27 @@ G.render = (() => {
     return `rgb(${Math.min(255, (n >> 16) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`;
   }
 
-  function drawCreature(sx, sy, shape, col, size, anim, facing, b, flash, moving, atk) {
+  function drawCreature(sx, sy, shape, col, size, anim, facing, b, flash, moving, atk, extra) {
     const s = size * 22, bob = moving ? Math.sin(anim * 10) * 2 : Math.sin(anim * 2) * 1;
     ctx.save(); ctx.translate(sx, sy); ctx.scale(facing, 1);
     // sombra
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 0, s * 0.7, s * 0.3, 0, 0, 7); ctx.fill();
-    const C = flash ? '#ffffff' : shade(col, b), D = flash ? '#ffffff' : shade(col, b * 0.6), E = flash ? '#fff' : `rgba(255,${(80 * b) | 0},40,${b})`;
+    { const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 0.9); sg.addColorStop(0, 'rgba(0,0,0,.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.save(); ctx.scale(1, 0.42); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, s * 0.9, 0, 7); ctx.fill(); ctx.restore(); }
+    const vg = ctx.createRadialGradient(-s * 0.4, -s * 1.3, s * 0.1, 0, -s * 0.6, s * 1.7);
+    vg.addColorStop(0, shade(col, 1.55)); vg.addColorStop(0.5, col); vg.addColorStop(1, shade(col, 0.35));
+    const C = flash ? '#ffffff' : vg, D = flash ? '#ffffff' : shade(col, b * 0.6), E = flash ? '#fff' : `rgba(255,${(80 * b) | 0},40,${b})`;
     const legs = moving ? Math.sin(anim * 10) * s * 0.18 : 0, lunge = atk > 0 ? s * 0.25 : 0;
     ctx.fillStyle = C; ctx.strokeStyle = D; ctx.lineWidth = Math.max(2, s * 0.12); ctx.lineCap = 'round';
     switch (shape) {
       case 'skel': case 'zombie': case 'robe': case 'knight': case 'king': {
-        const hh = s * 2;
-        // piernas
-        if (shape !== 'robe') {
-          ctx.beginPath(); ctx.moveTo(-s * 0.15, -hh * 0.42); ctx.lineTo(-s * 0.2 + legs, 0); ctx.moveTo(s * 0.15, -hh * 0.42); ctx.lineTo(s * 0.2 - legs, 0); ctx.stroke();
-        }
-        // torso
-        ctx.fillStyle = shape === 'skel' ? 'transparent' : C;
-        if (shape === 'robe' || shape === 'king') {
-          ctx.beginPath(); ctx.moveTo(-s * 0.45, 0); ctx.lineTo(s * 0.45, 0); ctx.lineTo(s * 0.25, -hh * 0.75 + bob); ctx.lineTo(-s * 0.25, -hh * 0.75 + bob); ctx.fill();
-        } else if (shape === 'skel') {
-          ctx.beginPath(); ctx.moveTo(0, -hh * 0.4); ctx.lineTo(0, -hh * 0.78 + bob); ctx.stroke();
-          for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-s * 0.25, -hh * (0.55 + i * 0.07) + bob); ctx.lineTo(s * 0.25, -hh * (0.55 + i * 0.07) + bob); ctx.stroke(); }
-        } else {
-          ctx.beginPath(); ctx.ellipse(0, -hh * 0.6 + bob, s * (shape === 'knight' ? 0.45 : 0.38), hh * 0.22, shape === 'zombie' ? 0.2 : 0, 0, 7); ctx.fill();
-        }
-        // brazos
-        ctx.strokeStyle = D; ctx.beginPath();
-        ctx.moveTo(-s * 0.3, -hh * 0.7 + bob); ctx.lineTo(-s * 0.45, -hh * 0.42 + bob);
-        ctx.moveTo(s * 0.3, -hh * 0.7 + bob); ctx.lineTo(s * 0.55 + lunge, -hh * (shape === 'zombie' ? 0.66 : 0.48) + bob); ctx.stroke();
-        // arma
-        if (shape === 'knight' || shape === 'king') {
-          ctx.strokeStyle = flash ? '#fff' : shade('#b8b8c0', b); ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.moveTo(s * 0.55 + lunge, -hh * 0.48 + bob); ctx.lineTo(s * 0.9 + lunge * 2, -hh * 1.05 + bob); ctx.stroke();
-        }
-        // cabeza
-        ctx.fillStyle = shape === 'skel' ? C : shape === 'zombie' ? shade('#9aa38a', b) : D;
-        ctx.beginPath(); ctx.arc(0, -hh * 0.88 + bob, s * 0.26, 0, 7); ctx.fill();
-        if (shape === 'knight') { ctx.fillStyle = shade('#2a2a30', b); ctx.fillRect(-s * 0.26, -hh * 0.92 + bob, s * 0.52, s * 0.1); }
-        if (shape === 'king') {
-          ctx.fillStyle = flash ? '#fff' : `rgba(255,${(110 * b) | 0},40,${b})`;
-          ctx.beginPath(); for (let i = -2; i <= 2; i++) { ctx.moveTo(i * s * 0.1 - s * 0.05, -hh * 1.0 + bob); ctx.lineTo(i * s * 0.1, -hh * 1.18 + bob); ctx.lineTo(i * s * 0.1 + s * 0.05, -hh * 1.0 + bob); } ctx.fill();
-        }
-        // ojos
-        ctx.fillStyle = shape === 'zombie' ? `rgba(210,220,120,${b})` : E;
-        ctx.fillRect(s * 0.05, -hh * 0.9 + bob, s * 0.08, s * 0.06); ctx.fillRect(s * 0.16, -hh * 0.9 + bob, s * 0.08, s * 0.06);
+        ctx.restore(); ctx.save(); ctx.translate(sx, sy); ctx.scale(facing, 1);
+        const o = { s: s * 1.12, anim, moving, swing: atk > 0 ? 1 - Math.min(1, atk / 0.35) : 0, flash, skin: '#c49a7a', body: col };
+        const ai = extra && extra.ai;
+        if (shape === 'skel') Object.assign(o, { skeleton: true, eyes: '#ff4a2a', weapon: ai === 'ranged' ? { kind: 'bow' } : { kind: 'blade' } });
+        if (shape === 'zombie') Object.assign(o, { hunch: 0.35, skin: G.figure.sh(col, 1.25), body: col, legs: G.figure.sh(col, 0.6), eyes: '#d8e07a', hair: '#2a241c', weapon: extra && extra.boss ? { kind: 'axe', two: true } : null });
+        if (shape === 'robe') Object.assign(o, { robe: true, hood: G.figure.sh(col, 0.75), eyes: ai === 'healer' ? '#8aff6a' : '#ffb04a', trim: '#8a6a30', weapon: { kind: 'staff', rarity: ai === 'healer' ? 'magic' : 'unique' } });
+        if (shape === 'knight') Object.assign(o, { metal: col, helm: G.figure.sh(col, 1.1), legs: G.figure.sh(col, 0.8), boot: '#222', eyes: '#9ad8ff', weapon: { kind: 'blade' }, shieldCol: '#3a3c44', shieldRim: '#8a8c94', cape: '#3a1a1a' });
+        if (shape === 'king') Object.assign(o, { metal: '#2c2624', helm: '#3a3230', legs: '#241e1c', boot: '#120e0c', cape: '#7a1a0c', crown: true, eyes: '#ffb03a', weapon: { kind: 'blade', two: true, rarity: 'unique' } });
+        G.figure.draw(ctx, o);
         break;
       }
       case 'beast': {
@@ -213,48 +189,17 @@ G.render = (() => {
   }
 
   function drawPlayer(p, sx, sy) {
-    const C = G.CLASSES[p.cls], s = 22, bob = p.moving ? Math.sin(p.anim * 10) * 2 : 0, legs = p.moving ? Math.sin(p.anim * 10) * 5 : 0;
-    const swing = p.swing > 0 ? Math.sin((0.3 - p.swing) / 0.3 * Math.PI) : 0;
+    const fl = p.hurtFlash > 0.25, w = p.equip.w, arm = p.equip.a, heavy = arm && arm.ac >= 20;
+    const o = { s: 25, anim: p.anim, moving: p.moving, swing: p.swing > 0 ? 1 - p.swing / 0.3 : 0, flash: fl, skin: '#d0a282' };
+    const wp = w ? { kind: w.kind, two: w.two, rarity: w.rarity } : null;
+    if (p.cls === 'mercenaria') Object.assign(o, { body: '#7a2a20', legs: '#3a2c22', boot: '#2a1c12', hair: '#3a2014', braid: true, metal: heavy ? '#8c8f98' : (arm ? '#6a4a30' : null) });
+    if (p.cls === 'cazador') Object.assign(o, { body: '#44583a', legs: '#3a3024', boot: '#2a1e14', hood: '#33452c', faceShown: true, cape: '#2c3a26', metal: heavy ? '#7d8088' : null });
+    if (p.cls === 'ocultista') Object.assign(o, { body: '#2e3266', robe: true, hood: '#262a56', faceShown: true, trim: '#c8a050', eyes: null });
+    if (p.equip.h) { o.helm = '#868890'; o.hood = null; o.hair = null; }
+    if (p.equip.s) { o.shieldCol = p.equip.s.rarity === 'unique' ? '#7a4a1a' : '#5a3e26'; o.shieldRim = p.equip.s.rarity === 'unique' ? '#e8b64a' : '#a8946a'; }
+    o.weapon = wp;
     ctx.save(); ctx.translate(sx, sy); ctx.scale(p.facing, 1);
-    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 7, 0, 0, 7); ctx.fill();
-    const fl = p.hurtFlash > 0;
-    // piernas
-    ctx.strokeStyle = '#2b2420'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-4, -18); ctx.lineTo(-5 + legs, 0); ctx.moveTo(4, -18); ctx.lineTo(5 - legs, 0); ctx.stroke();
-    // cuerpo con armadura
-    const arm = p.equip.a;
-    ctx.fillStyle = fl ? '#fff' : arm && arm.ac > 15 ? '#8a8d94' : C.color;
-    ctx.beginPath(); ctx.moveTo(-10, -16 + bob); ctx.lineTo(10, -16 + bob); ctx.lineTo(8, -36 + bob); ctx.lineTo(-8, -36 + bob); ctx.fill();
-    if (p.cls === 'ocultista') { ctx.beginPath(); ctx.moveTo(-11, -2); ctx.lineTo(11, -2); ctx.lineTo(8, -20 + bob); ctx.lineTo(-8, -20 + bob); ctx.fill(); }
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-9, -22 + bob, 18, 3);
-    // cabeza
-    ctx.fillStyle = '#d2a988'; ctx.beginPath(); ctx.arc(0, -42 + bob, 6.5, 0, 7); ctx.fill();
-    ctx.fillStyle = p.equip.h ? '#7d7f86' : p.cls === 'ocultista' ? '#2a2c5a' : '#3a2a1e';
-    ctx.beginPath(); ctx.arc(0, -44 + bob, 7, Math.PI, 0); ctx.fill();
-    // escudo
-    if (p.equip.s) { ctx.fillStyle = '#6a5640'; ctx.strokeStyle = '#b8a27a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-10, -26 + bob, 6, 9, 0, 0, 7); ctx.fill(); ctx.stroke(); }
-    // arma
-    const w = p.equip.w, kind = w ? w.kind : null;
-    ctx.save(); ctx.translate(9, -28 + bob); ctx.rotate(-0.6 + swing * 1.8);
-    ctx.strokeStyle = '#d2a988'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(0, 0); ctx.stroke();
-    if (kind === 'bow') {
-      ctx.strokeStyle = w.rarity === 'unique' ? '#e8b64a' : '#8a5a2a'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(2, 0, 14, -1.3, 1.3); ctx.stroke();
-      ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(2 + 14 * Math.cos(-1.3), 14 * Math.sin(-1.3)); ctx.lineTo(2 + 14 * Math.cos(1.3), 14 * Math.sin(1.3)); ctx.stroke();
-    } else if (kind === 'staff') {
-      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -26); ctx.stroke();
-      ctx.fillStyle = w.rarity === 'unique' ? '#ffb347' : '#8fb8ff'; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(0, -28, 4, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
-    } else if (kind) {
-      const len = w.two ? 30 : 22;
-      ctx.strokeStyle = w.rarity === 'unique' ? '#f0c862' : w.rarity === 'magic' ? '#b8ccff' : '#c8c8cc'; ctx.lineWidth = kind === 'blade' ? 3 : 2.5;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -len); ctx.stroke();
-      ctx.strokeStyle = '#6a5030'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-4, -3); ctx.lineTo(4, -3); ctx.stroke();
-      ctx.fillStyle = ctx.strokeStyle = w.rarity === 'unique' ? '#f0c862' : '#aaa';
-      if (kind === 'axe') { ctx.beginPath(); ctx.moveTo(0, -len); ctx.quadraticCurveTo(10, -len + 2, 9, -len + 10); ctx.lineTo(0, -len + 7); ctx.fill(); }
-      if (kind === 'mace') { ctx.beginPath(); ctx.arc(0, -len, 5, 0, 7); ctx.fill(); }
-    }
-    ctx.restore();
+    G.figure.draw(ctx, o);
     ctx.restore();
   }
 
@@ -437,8 +382,8 @@ G.render = (() => {
   // ---------------- Escena completa ----------------
   function draw(g, hover) {
     const L = g.L, p = g.player, zone = L.town ? G.ZONES[0] : G.zoneOf(L.depth), t = performance.now() / 1000;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = L.town ? '#10140c' : '#050404'; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0);
+    ctx.fillStyle = L.town ? '#10140c' : '#050404'; ctx.fillRect(0, 0, VW, VH);
     const [px, py] = iso(p.x, p.y);
     camX = px; camY = py - 30;
     const R = L.town ? 22 : 15, cx = p.x | 0, cy = p.y | 0;
@@ -448,14 +393,14 @@ G.render = (() => {
       const i = L.idx(x, y);
       if (L.town) return 1;
       const l = L.light[i];
-      return l > 0 ? 0.22 + l * 0.9 : (L.explored[i] ? 0.09 : 0);
+      return l > 0 ? 1 : (L.explored[i] ? 0.5 : 0);
     };
     // Pasada 1: suelos y cadáveres
     for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) {
       if (!L.in(x, y) || (L.get(x, y) === G.TILE.WALL && !L.town)) continue;
       const b = bright(x, y); if (b <= 0) continue;
       const [sx, sy] = worldToScreen(x + 0.5, y + 0.5);
-      if (sx < -70 || sx > W + 70 || sy < -60 || sy > H + 80) continue;
+      if (sx < -70 || sx > VW + 70 || sy < -60 || sy > VH + 80) continue;
       drawFloor(L, x, y, sx, sy, b, zone);
     }
     for (const d of L.decals || []) {
@@ -497,7 +442,7 @@ G.render = (() => {
       });
       for (const n of G.NPCS) add(n.x + n.y, () => {
         const [sx, sy] = worldToScreen(n.x + 0.5, n.y + 0.5);
-        drawCreature(sx, sy, 'robe', n.col, 0.9, t + n.x, 1, 1, false, false, 0);
+        ctx.save(); ctx.translate(sx, sy); G.figure.draw(ctx, { s: 24, anim: t + n.x, robe: true, body: n.col, hood: G.figure.sh(n.col, 0.8), faceShown: true, skin: '#c99a78', trim: '#a08040' }); ctx.restore();
         ctx.font = '12px "Alegreya Sans",sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = hover.npc === n ? '#ffe08a' : '#e8e4d8'; ctx.fillText(n.n.split(',')[0], sx, sy - 52);
       });
@@ -507,7 +452,7 @@ G.render = (() => {
       const [sx, sy] = worldToScreen(m.x, m.y);
       let col = m.def.col;
       if (m.st.slow > 0) col = '#9cc8e8';
-      drawCreature(sx, sy, m.def.shape, col, m.size, m.anim, m.facing, Math.min(1.2, b * (m.champion ? 1.25 : 1)), m.flash > 0, m.moving, m.atk || 0);
+      drawCreature(sx, sy, m.def.shape, col, m.size, m.anim, m.facing, 1, m.flash > 0, m.moving, m.atk || 0, m.def);
       if (m.champion) { ctx.strokeStyle = 'rgba(120,160,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy, 18 * m.size, 8 * m.size, 0, 0, 7); ctx.stroke(); }
       if (hover.monster === m) { ctx.strokeStyle = 'rgba(255,80,60,.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy, 20 * m.size, 9 * m.size, 0, 0, 7); ctx.stroke(); }
     });
@@ -520,7 +465,7 @@ G.render = (() => {
       const b = bright(x, y); if (b <= 0) continue;
       // Los muros delante del jugador se ven bajos para no taparlo
       const front = !L.town && x + y > pd - 0.5 && x + y < pd + 4 && Math.abs((x - y) - (p.x - p.y)) < 3.5;
-      add(x + y + 1, () => { const [sx, sy] = worldToScreen(x + 0.5, y + 0.5); if (sx > -70 && sx < W + 70 && sy > -60 && sy < H + 120) drawWall(L, x, y, sx, sy, b, zone, front); });
+      add(x + y + 1, () => { const [sx, sy] = worldToScreen(x + 0.5, y + 0.5); if (sx > -70 && sx < VW + 70 && sy > -60 && sy < VH + 120) drawWall(L, x, y, sx, sy, b, zone, front); });
     }
     [...buckets.keys()].sort((a, b) => a - b).forEach(k => buckets.get(k).forEach(f => f()));
     for (const e of L.effects) { const [sx, sy] = worldToScreen(e.x, e.y); drawEffect(e, sx, sy); }
@@ -531,23 +476,63 @@ G.render = (() => {
       ctx.beginPath(); ctx.arc(sx, sy - q.z, q.s * (0.5 + k * 0.5), 0, 7); ctx.fill();
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    // Viñeta de oscuridad alrededor de la luz
-    if (!L.town) {
-      const [sx, sy] = worldToScreen(p.x, p.y);
-      const rr = p.light * 45;
-      const gr = ctx.createRadialGradient(sx, sy - 20, rr * 0.5, sx, sy - 20, rr * 1.4);
-      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.6)');
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(255,140,50,0.035)'; ctx.fillRect(0, 0, W, H);
-    }
-    if (p.hurtFlash > 0) { ctx.fillStyle = `rgba(140,0,0,${p.hurtFlash})`; ctx.fillRect(0, 0, W, H); }
+    drawLight(L, p, t);
+    if (p.hurtFlash > 0) { ctx.fillStyle = `rgba(140,0,0,${p.hurtFlash})`; ctx.fillRect(0, 0, VW, VH); }
     if (G.input.showMap) drawAutomap(L, p);
+  }
+
+  function drawLight(L, p, t) {
+    if (!lm) { lm = document.createElement('canvas'); lx = lm.getContext('2d'); }
+    if (lm.width !== cv.width || lm.height !== cv.height) { lm.width = cv.width; lm.height = cv.height; }
+    lx.setTransform(DPR * Z, 0, 0, DPR * Z, 0, 0);
+    lx.globalCompositeOperation = 'copy';
+    lx.fillStyle = L.town ? 'rgba(14,10,30,.38)' : 'rgba(3,2,2,.93)'; lx.fillRect(0, 0, VW, VH);
+    lx.globalCompositeOperation = 'destination-out';
+    const glows = [];
+    const hole = (x, y, r, a, glow) => {
+      lx.save(); lx.translate(x, y); lx.scale(1, 0.7);
+      const g = lx.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.3, `rgba(0,0,0,${a * 0.9})`); g.addColorStop(0.65, `rgba(0,0,0,${a * 0.4})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      lx.fillStyle = g; lx.fillRect(-r, -r, r * 2, r * 2); lx.restore();
+      if (glow) glows.push([x, y, r, glow]);
+    };
+    const fl = k => 1 + Math.sin(t * 11 + k) * 0.025 + Math.sin(t * 23 + k * 3) * 0.02;
+    const [px, py] = worldToScreen(p.x, p.y);
+    hole(px, py - 10, p.light * 38 * fl(0), 1, 'rgba(255,170,90,.07)');
+    for (const pr of L.props) {
+      if (!(pr.light || pr.type === 'torch')) continue;
+      if (Math.abs(pr.x - p.x) > 16 || Math.abs(pr.y - p.y) > 16) continue;
+      const i = L.idx(pr.x, pr.y); if (!L.town && !L.light[i]) continue;
+      const [sx, sy] = worldToScreen(pr.x + 0.5, pr.y + 0.5);
+      hole(sx, sy - 20, 150 * fl(pr.x * 7 + pr.y), 0.97, 'rgba(255,120,40,.22)');
+    }
+    for (const pr of L.projectiles) { const [sx, sy] = worldToScreen(pr.x, pr.y); hole(sx, sy - 20, pr.kind === 'fire' ? 110 : 70, 0.8, pr.kind === 'fire' ? 'rgba(255,110,30,.25)' : null); }
+    for (const e of L.effects) if (e.type === 'explosion' || e.type === 'nova' || e.type === 'bolt') { const [sx, sy] = worldToScreen(e.x, e.y); hole(sx, sy - 10, 60 + (e.r || 1) * 50, 0.9, null); }
+    if (L.portal) { const [sx, sy] = worldToScreen(L.portal.x, L.portal.y); hole(sx, sy - 30, 120, 0.9, 'rgba(90,120,255,.2)'); }
+    lx.globalCompositeOperation = 'source-over';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lm, 0, 0); ctx.restore();
+    // brillo cálido aditivo
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [x, y, r, c] of glows) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * 0.8); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    ctx.globalCompositeOperation = 'source-over';
+    // viñeta y grano de película
+    const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+    if (!grain) {
+      grain = document.createElement('canvas'); grain.width = grain.height = 160;
+      const gx = grain.getContext('2d'), im = gx.createImageData(160, 160);
+      for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255 | 0; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 22; }
+      gx.putImageData(im, 0, 0); grain.pat = ctx.createPattern(grain, 'repeat');
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.translate(-(Math.random() * 160 | 0), -(Math.random() * 160 | 0));
+    ctx.fillStyle = grain.pat; ctx.fillRect(0, 0, VW + 160, VH + 160); ctx.restore();
   }
 
   function drawAutomap(L, p) {
     ctx.save(); ctx.globalAlpha = 0.85;
     const s = 5;
-    const ox = W / 2 - (p.x - p.y) * s, oy = H / 2 - (p.x + p.y) * s / 2;
+    const ox = VW / 2 - (p.x - p.y) * s, oy = VH / 2 - (p.x + p.y) * s / 2;
     ctx.lineWidth = 1.5;
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       if (!L.explored[L.idx(x, y)]) continue;
@@ -558,9 +543,9 @@ G.render = (() => {
       } else if (t === G.TILE.DOWN) { ctx.fillStyle = '#ff6a4a'; ctx.fillRect(sx - 3, sy - 3, 6, 6); }
       else if (t === G.TILE.UP) { ctx.fillStyle = '#6aff8a'; ctx.fillRect(sx - 3, sy - 3, 6, 6); }
     }
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2, H / 2, 3.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(VW / 2, VH / 2, 3.5, 0, 7); ctx.fill();
     ctx.restore();
   }
 
-  return { init, draw, screenToWorld, worldToScreen, get W() { return W; }, get H() { return H; } };
+  return { init, draw, screenToWorld, worldToScreen: toScreen, get W() { return W; }, get H() { return H; } };
 })();
