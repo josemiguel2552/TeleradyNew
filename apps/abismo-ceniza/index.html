@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Abismo de Ceniza</title>
+<meta name="claude:search" content="Juego de rol de acción en el navegador con vista isométrica: desciendes por 24 niveles de criptas, minas, grutas y una ciudadela enterrada, luchando contra monstruos y jefes y recogiendo armas especiales. Mazmorras oscuras iluminadas solo alrededor del personaje, tres clases, hechizos, tiendas en una aldea y botín aleatorio. Estilo dungeon crawler / ARPG de fantasía oscura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;900&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0908;--panel:#17130f;--line:#3a2f25;--ink:#e9e4d8;--dim:#9a9184;--ember:#e0703a;--gold:#e8b64a;--blue:#7aa8ff;--life:#a8242c;--mana:#2f52b8}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.dim{color:var(--dim)}.gold{color:var(--gold)}.blue{color:var(--blue)}.red{color:#ff6a5a}
+/* Barra inferior */
+#hud{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,4,3,.92) 35%);pointer-events:none}
+#hud>*{pointer-events:auto}
+.bar{position:relative;height:22px;background:#1a1411;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;display:block;transition:width .12s}
+.bar span{position:relative;display:block;text-align:center;font-size:13px;font-weight:700;line-height:20px;text-shadow:0 1px 2px #000}
+#lifeFill{background:linear-gradient(#c43a40,var(--life))}#lifeFill.pois{background:linear-gradient(#6aa83a,#3e6a22)}
+#manaFill{background:linear-gradient(#4a72e0,var(--mana))}
+.side{display:grid;gap:5px}
+.side .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.side.right .row{justify-content:flex-end}
+#xp{height:5px;background:#1a1411;border-radius:3px;overflow:hidden;grid-column:1/-1}#xpFill{height:100%;background:var(--gold);width:0}
+#center{display:flex;gap:8px;align-items:center}
+#belt{display:flex;gap:4px}
+.bslot,.cell,.slot{position:relative;width:44px;height:44px;background:#120e0b;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;padding:0}
+.bslot em{position:absolute;right:3px;bottom:1px;font-size:11px;color:var(--dim);font-style:normal}
+.ic{font-size:22px;line-height:1}.ic.bad{opacity:.45;filter:grayscale(1)}
+#spellBtn{--c:#ff7a1a;width:58px;height:58px;border-radius:50%;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,var(--c),#1a1411 70%);box-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent)}
+.hb{min-height:36px;padding:4px 10px;background:#1c1612;border:1px solid var(--line);border-radius:4px;font-size:13px}
+.hb.alert{border-color:var(--gold);color:var(--gold)}
+#where{font-family:"Alegreya SC",serif;font-size:14px;color:#cdbb9c}
+#spellName{font-size:12px;color:var(--dim);text-align:center;max-width:120px}
+#buffs{font-size:12px;color:var(--gold);min-height:16px}
+/* Objetivo y jefe */
+#target{position:fixed;top:12px;left:50%;transform:translateX(-50%);min-width:220px;max-width:90vw;text-align:center;background:rgba(10,8,6,.85);border:1px solid var(--line);border-radius:4px;padding:4px 12px 6px;pointer-events:none}
+#target b{display:block;font-size:14px}#target.champ b{color:var(--blue)}#target.boss b{color:var(--gold)}
+#target .bar{height:6px;margin-top:3px}#target .bar i{background:#b02a2a}
+#bossbar{position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(520px,86vw);text-align:center;pointer-events:none}
+#bossbar b{font-family:"Alegreya SC",serif;color:var(--gold);text-shadow:0 2px 4px #000}#bossbar .bar{height:10px}#bossbar .bar i{background:linear-gradient(#e0703a,#8a2a12)}
+#log{position:fixed;left:12px;bottom:118px;max-width:min(460px,70vw);display:grid;gap:3px;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000,0 0 6px #000}
+#log .old{opacity:0;transition:opacity 2s}
+#banner{position:fixed;top:30%;left:0;right:0;text-align:center;font:900 clamp(26px,5vw,46px)/1.1 "Alegreya SC",serif;color:#e9dcc0;text-shadow:0 3px 12px #000,0 0 30px rgba(224,112,58,.4);opacity:0;transition:opacity 1s;pointer-events:none;padding:0 16px}
+#banner.show{opacity:1}
+#topbtns{position:fixed;top:10px;right:10px;display:flex;gap:6px}
+/* Paneles */
+.panel{position:fixed;top:12px;bottom:112px;width:min(400px,calc(100vw - 24px));background:rgba(20,16,12,.97);border:1px solid var(--line);border-radius:6px;padding:14px;overflow:auto;box-shadow:0 10px 40px #000;touch-action:pan-y}
+.panel.l{left:12px}.panel.r{right:12px}
+.panel h2{margin:0 0 10px;font:700 22px/1.1 "Alegreya SC",serif;color:#e7d3ae;display:flex;justify-content:space-between;align-items:center}
+.close{background:none;border:1px solid var(--line);border-radius:4px;width:36px;height:36px;font-size:18px}
+#equip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:10px}
+#equip .slot{width:auto;aspect-ratio:1;height:auto}#equip small{font-size:10px;color:var(--dim)}
+#grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+#grid .cell{width:auto;height:auto;aspect-ratio:1}
+.sel{border-color:var(--gold)!important;background:#2a2016!important}
+#detail{margin-top:10px;padding:10px;background:#100c09;border:1px solid var(--line);border-radius:4px;min-height:80px;font-size:14px}
+.cmp{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);opacity:.85}
+.acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.acts button,.ware button,#talkShop,.big{min-height:44px;padding:6px 14px;background:#3a2414;border:1px solid #6a4026;border-radius:4px;color:#f3e2c6}
+.acts .ghost{background:transparent}
+button:disabled{opacity:.4;cursor:default}
+#gold{color:var(--gold);margin:8px 0 0;text-align:right}
+.st{display:grid;grid-template-columns:1fr 50px 44px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #241c15}
+.st b{text-align:right}.st button{height:34px;background:#3a2414;border:1px solid #6a4026;border-radius:4px}
+.derived{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:12px 0;font-size:14px}.derived b{text-align:right}
+.spell{display:block;width:100%;text-align:left;background:#120e0b;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:6px}
+.spell.on{border-color:var(--gold)}.spell i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+.spell span{display:block;font-size:13px;color:var(--dim)}
+.ware{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #241c15;font-size:14px}
+#talkp{top:auto;bottom:112px;left:50%;transform:translateX(-50%);width:min(480px,calc(100vw - 24px))}
+/* Pantallas */
+.screen{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 35%,rgba(70,30,14,.55),rgba(6,5,4,.97) 70%);overflow:auto;touch-action:pan-y}
+.screen[hidden],[hidden]{display:none!important}
+.card{width:min(860px,100%);text-align:center}
+.card h1{margin:0;font:900 clamp(40px,8vw,76px)/1 "Alegreya SC",serif;color:#efe2c8;text-shadow:0 0 40px rgba(224,112,58,.45),0 4px 0 #2a1a10}
+.card .sub{color:#cdb68f;font-size:17px;margin:10px auto 22px;max-width:640px}
+#classes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:18px}
+.cls{display:grid;gap:4px;text-align:left;background:rgba(20,15,11,.9);border:1px solid var(--line);border-radius:6px;padding:14px}
+.cls b{font:700 20px "Alegreya SC",serif;color:#e7d3ae}.cls span{font-size:14px}.cls small{color:var(--dim)}
+.cls.on{border-color:var(--ember);box-shadow:0 0 0 1px var(--ember),0 0 24px rgba(224,112,58,.25)}
+.card .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.big{font-size:17px;padding:10px 26px}
+.keys{margin-top:18px;color:var(--dim);font-size:13px}
+#help ul{padding-left:18px;margin:6px 0}#help li{margin:3px 0}
+@media(max-width:700px){
+ #hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"l r" "c c"}
+ .side.left{grid-area:l}.side.right{grid-area:r}#center{grid-area:c;justify-content:center}
+ .bslot{width:42px;height:42px}#spellBtn{width:54px;height:54px}
+ .panel{bottom:170px}#talkp{bottom:170px}#log{bottom:auto;top:64px;font-size:13px;max-width:calc(100vw - 24px)}.hb{padding:4px 7px}
+}
+@media(prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Mazmorra"></canvas>
+
+<div id="target" hidden><b></b><div class="bar"><i></i></div></div>
+<div id="bossbar" hidden><b></b><div class="bar"><i></i></div></div>
+<div id="banner"></div>
+<div id="log" aria-live="polite"></div>
+<div id="topbtns"><button class="hb" id="mapBtn">Mapa</button><button class="hb" id="muteBtn">Sonido</button><button class="hb" id="helpBtn">Ayuda</button></div>
+
+<div id="hud">
+  <div class="side left">
+    <div class="row"><span id="lvl">Nivel 1</span><span id="where" class="dim"></span></div>
+    <div class="bar"><i id="lifeFill"></i><span id="lifeTxt"></span></div>
+    <div class="row"><button class="hb" data-open="charp" id="charBtn">Personaje</button><button class="hb" data-open="invp">Inventario</button></div>
+  </div>
+  <div id="center">
+    <div id="belt"></div>
+    <div><button id="spellBtn" aria-label="Lanzar hechizo"></button><div id="spellName"></div></div>
+  </div>
+  <div class="side right">
+    <div id="buffs"></div>
+    <div class="bar"><i id="manaFill"></i><span id="manaTxt"></span></div>
+    <div class="row"><button class="hb" data-open="spellp">Hechizos</button></div>
+  </div>
+  <div id="xp" style="grid-column:1/-1"><div id="xpFill"></div></div>
+</div>
+
+<section class="panel r" id="invp" hidden>
+  <h2>Inventario <button class="close" aria-label="Cerrar">✕</button></h2>
+  <div id="equip"></div><div id="grid"></div><div id="gold"></div><div id="detail"></div>
+</section>
+<section class="panel l" id="charp" hidden><h2>Personaje <button class="close" aria-label="Cerrar">✕</button></h2><div id="stats"></div></section>
+<section class="panel l" id="spellp" hidden><h2>Hechizos <button class="close" aria-label="Cerrar">✕</button></h2><div id="spellList"></div></section>
+<section class="panel l" id="shopp" hidden><h2><span id="shopTitle">Tienda</span> <button class="close" aria-label="Cerrar">✕</button></h2>
+  <p class="dim">Para vender, elige un objeto de tu inventario y pulsa Vender.</p><div id="shopList"></div></section>
+<section class="panel" id="talkp" hidden><h2><span id="talkName"></span> <button class="close" aria-label="Cerrar">✕</button></h2>
+  <div id="talkText"></div><button id="talkShop">Ver mercancía</button></section>
+<section class="panel l" id="help" hidden><h2>Cómo se juega <button class="close" aria-label="Cerrar">✕</button></h2>
+  <ul>
+    <li><b>Clic / toque</b>: andar, atacar, recoger, hablar. Mantén pulsado para seguir atacando.</li>
+    <li><b>Clic derecho, Q o espacio</b>: lanzar el hechizo elegido. En el móvil, el botón redondo.</li>
+    <li><b>Mayús + clic</b>: atacar sin moverte.</li>
+    <li><b>1–4</b>: pociones del cinturón. <b>I</b> inventario, <b>C</b> personaje, <b>S</b> hechizos, <b>Tab</b> mapa, <b>Alt</b> nombres de objetos, <b>F1–F8</b> cambiar hechizo.</li>
+    <li>Baja por las escaleras. Cada 6 niveles hay un jefe; al vencerlo se abre el camino y se activa una piedra de paso en la aldea.</li>
+    <li>Los nombres <span class="blue">azules</span> son objetos mágicos y los <span class="gold">dorados</span>, armas y objetos especiales con poderes únicos.</li>
+    <li>Pergamino de retorno: te lleva a la aldea y deja un portal para volver.</li>
+    <li>La partida se guarda sola en este navegador.</li>
+  </ul></section>
+
+<div class="screen" id="title" hidden><div class="card">
+  <h1>Abismo de Ceniza</h1>
+  <p class="sub">Bajo la aldea de Valdera algo ha despertado. Veinticuatro niveles de criptas, minas, grutas y una ciudadela enterrada te separan del Rey de Ceniza.</p>
+  <div id="classes"></div>
+  <div class="btns"><button class="big" id="newGame">Nueva partida</button><button class="big" id="continueGame" hidden>Continuar</button></div>
+  <p class="keys">Clic para moverte y atacar · Clic derecho para hechizos · 1–4 pociones · I inventario · C personaje</p>
+</div></div>
+<div class="screen" id="death" hidden><div class="card"><h1>Has caído</h1><p class="sub">La ceniza te cubre. Despertarás en la aldea con algo menos de oro.</p><button class="big" id="respawn">Volver a la aldea</button></div></div>
+<div class="screen" id="victory" hidden><div class="card"><h1>Valdera es libre</h1><p class="sub">El Rey de Ceniza se ha deshecho en polvo frío. Puedes seguir explorando el abismo con tu personaje.</p><button class="big" id="victoryOk">Volver a la aldea</button></div></div>
+
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/items.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
